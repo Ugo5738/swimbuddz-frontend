@@ -161,6 +161,7 @@ const navSections: NavSection[] = [
   {
     title: "Content & Growth",
     items: [
+      { href: "/admin/sales-agent", label: "Sales Copilot", icon: MessageSquareQuote },
       { href: "/admin/corporate", label: "Corporate Wellness", icon: Briefcase },
       { href: "/admin/announcements", label: "Announcements", icon: Megaphone },
       { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareQuote },

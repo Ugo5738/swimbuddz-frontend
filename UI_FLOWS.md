@@ -854,3 +854,11 @@ The owner-approved operator reconciliation converts the purchased product famili
 - **Audience-Scoped Privacy & Public Share Card (`/scorecard/[token]`):** Members configure Pod visibility, optional verified PB sharing with Pod-mates, directory stroke badges, and an opt-in revocable/rotatable public milestone card link. Private notes, Stroke Lab raw diagnostics, in-progress skills, and attendance percentages are never shared.
 - **Pod-Mate Highlights (`/account/pods`):** Displays opted-in Pod-mates' verified strokes, Club Ready status, and optional verified distance/pace PBs inside the active Pod card.
 - **Coach, Pod Lead & Admin Verification + Club Benchmark Days (`/coach/scorecards`, `/account/pod-lead/scorecards`, `/admin/scorecards`):** Three-tab operational workspace (Verification Queue with mandatory feedback on reject, Club Benchmark Day batch recorder with shared pool length, and searchable Swimmer Roster & Scorecard Inspector). Pod Leads are strictly scoped to active members of Pods they actively lead.
+
+### Sales Copilot Harness & Draft-and-Approve Inbox (29 November 2026 — ADR-027)
+
+- **Admin Sales Copilot Workspace (`/admin/sales-agent`):** Four-tab operational harness for Tenant #1 (SwimBuddz) and future detached tenants:
+  1. **Copilot Inbox:** Built-in DM Simulator for immediate testing before Meta App Review, Pending/All/Approved/Rejected draft queue, full thread viewer, structured prospect facts, deterministic policy-gate warning badges (`ADR-002`/`003`/`005`/`007`/`010`), Langfuse trace link, editable reply box with optional 1-line edit rationale, 1-click **Approve & Send**, **Edit & Send**, **Reject**, **Reject & Pause AI (2h)**, and **Promote to Golden Eval Suite**.
+  2. **Autonomy Mode Dial:** Defaults to `Copilot (Approve All)` with an explicit toggle to `Selective Auto-Send` once drafts meet owner quality standards (flagged/risky turns always remain human-gated).
+  3. **Skills (`SKILL.md`):** Versioned modular playbook editor (`brand_voice`, `qualification`, `academy_sales`, `club_sales`, `pricing_objection`, `escalation_and_safety`) with explicit draft save & promote controls.
+  4. **Eval Suite & Channels/Integrations:** Offline golden eval runner, Instagram channel linker, active Brevo Email alert recipients, dormant Telegram Bot Chat ID, and self-hosted n8n webhook URL configuration.
