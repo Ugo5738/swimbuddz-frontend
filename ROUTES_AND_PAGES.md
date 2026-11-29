@@ -499,4 +499,10 @@ _Last updated: September 2026_
 | `/admin/scorecards`           | `src/app/(admin)/admin/scorecards/page.tsx`                       | Admin verification queue, Benchmark Day batch recorder, and community-wide swimmer scorecard inspector              |
 | `/scorecard/[token]`          | `src/app/(public)/scorecard/[token]/page.tsx`                     | Strictly opt-in public shareable Swim Scorecard showing only verified positive milestones (zero private notes/weaknesses) |
 
+### Sales Agent Harness & Copilot Inbox (ADR-027)
+
+| Route                | File                                              | Protection and purpose                                                                                              |
+| -------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `/admin/sales-agent` | `src/app/(admin)/admin/sales-agent/page.tsx`      | Admin Sales Copilot Inbox (Draft-and-Approve queue, Simulator, Autonomy Dial, versioned `SKILL.md` editor, Eval Suite, Instagram channel/n8n/alert settings) |
+
 _Last updated: November 2026_
