@@ -5,6 +5,7 @@ import { MemberLayout } from "../MemberLayout";
 
 const apiGet = vi.fn();
 const listPodsILead = vi.fn();
+const myAssignmentSummary = vi.fn();
 
 vi.mock("@/lib/api", () => ({
   apiGet: (...args: unknown[]) => apiGet(...args),
@@ -21,6 +22,12 @@ vi.mock("@/lib/auth", () => ({
 
 vi.mock("@/lib/pods", () => ({
   listPodsILead: (...args: unknown[]) => listPodsILead(...args),
+}));
+
+vi.mock("@/lib/media-vault", () => ({
+  mediaVaultApi: {
+    myAssignmentSummary: (...args: unknown[]) => myAssignmentSummary(...args),
+  },
 }));
 
 vi.mock("@/components/notifications/NotificationBell", () => ({
@@ -41,6 +48,14 @@ describe("MemberLayout desktop navigation", () => {
     vi.clearAllMocks();
     localStorage.clear();
     listPodsILead.mockResolvedValue([]);
+    myAssignmentSummary.mockResolvedValue({
+      has_assignments: false,
+      assigned_vault_count: 0,
+      non_empty_vault_count: 0,
+      pending_review_count: 0,
+      is_standing_curator: false,
+      highest_role: null,
+    });
     apiGet.mockResolvedValue({
       id: "member-1",
       first_name: "Amara",
@@ -190,5 +205,44 @@ describe("MemberLayout desktop navigation", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /Pod Lead Tools/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Pod Lead Tools/i }));
     expect(screen.getByRole("link", { name: "Submission Review" })).toBeInTheDocument();
+  });
+
+  it("shows Media Curator sidebar section with pending badge when member has vault assignments", async () => {
+    myAssignmentSummary.mockResolvedValue({
+      has_assignments: true,
+      assigned_vault_count: 5,
+      non_empty_vault_count: 3,
+      pending_review_count: 9,
+      is_standing_curator: true,
+      highest_role: "curator",
+    });
+
+    render(
+      <MemberLayout>
+        <div>Page content</div>
+      </MemberLayout>
+    );
+
+    expect(await screen.findByRole("button", { name: /Media Curator/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Assigned Vaults/i })).toHaveAttribute(
+      "href",
+      "/account/media-vault?view=assignments"
+    );
+    expect(screen.getByRole("link", { name: /Curator Library/i })).toHaveAttribute(
+      "href",
+      "/account/media-vault?view=volunteer"
+    );
+    expect(screen.getByText("9")).toBeInTheDocument();
+  });
+
+  it("hides Media Curator sidebar section when member has no vault assignments", async () => {
+    render(
+      <MemberLayout>
+        <div>Page content</div>
+      </MemberLayout>
+    );
+
+    await screen.findAllByText("Amara Emrey");
+    expect(screen.queryByRole("button", { name: /Media Curator/i })).not.toBeInTheDocument();
   });
 });

@@ -98,6 +98,11 @@ time under the backend connection-canary runbook.
    - Post-auth routing (`resolvePostAuthJourney` + `getPostAuthRedirectPath`) resumes standalone destinations (`/store/*`, `/pool-access/*`, etc.), explicit programme goals (`/upgrade/academy/cohort`, `/upgrade/club/readiness`, `/checkout?purpose=community`), pending billing obligations, or lands truly fresh identity-only accounts on `/explore`.
 
 6. When joining a swimming programme, the member completes shared swimming onboarding once (profile photo, contact/location, safety contacts, logistics, and swimming background). Store-only customers can shop and view `/account/orders` without swimming onboarding or annual membership.
+   - Confirmed Community checkout (`status === "paid"` and `entitlement_applied_at`) redirects to the Dashboard (`/account`) with a welcome toast and one-shot dismissible welcome banner (`markCommunityActivatedWelcome`). If payment was started to reach a specific gated page, that saved destination takes precedence. Pending manual bank transfers remain on `/account/billing` (`ADR-003`) with a direct **"complete your swim setup →"** CTA.
+   - Setup completeness is driven by a single unified helper (`getMemberSetupStatus(member)`) across the Dashboard, Sidebar, and Onboarding:
+     - Active members with setup still due see **Complete your swim setup** at the top of the Dashboard with a real 3-step checklist (`Core profile & photo`, `Emergency contact & preferred pools`, `Swimming background & goals`, plus Club/Academy when applicable), accurate progress percentage, direct deep links (`/account/onboarding?step=...`), and a **Continue Setup** CTA.
+     - The sidebar **Complete Setup** item shows an amber `N left` badge, and non-dashboard / non-onboarding member pages display a slim persistent top setup reminder bar (mobile & desktop) until setup reaches 100%.
+     - In onboarding, the **Time zone** combobox auto-prefills the browser-detected IANA zone (falling back to `Africa/Lagos`) when `profile.time_zone` is empty, displays UTC offsets and live local time on options, supports global country/abbreviation aliases (`Nigeria/WAT`, `UK/GMT/BST`, `Ghana`, `USA/EST/CST/MST/PST`, `Canada`, `UAE`, `South Africa`, `Kenya`, etc.), and provides 1-tap clearing and device-zone re-selection.
 
 ---
 
@@ -635,44 +640,36 @@ For complete route reference, see [ROUTES_AND_PAGES.md](./ROUTES_AND_PAGES.md).
 
 ### Admin setup
 
-1. Admin opens `/admin/media-vault` and chooses a scheduled session.
-2. The vault inherits its title, date, time and venue, opens four hours before
-   the session, and closes 24 hours afterward.
-3. The backend mirrors `media` volunteers as uploaders and `gallery_support`
-   volunteers as curators. Admin can sync, add, expire or revoke access.
-4. If the photographer has no account, admin creates a revocable guest link.
-   The secret URL is shown once.
+1. Admin opens `/admin/media-vault` and chooses a scheduled session or standalone vault.
+2. The vault inherits its title, date, time, programme type (`Academy`, `Club`, `Community`, `Event`, `Standalone`), and venue/area (`Yaba`, `Ago`, `Victoria Island`, etc.), opens four hours before the session, and closes 72 hours afterward.
+3. For ongoing volunteer media editors, Admin assigns a **Standing Media Curator** in `/admin/media-vault` (**Standing Media Curators** panel). Standing curators automatically cover all existing and future non-archived operational vaults while strictly excluding member-owned personal swim vaults (`owner_member_id IS NOT NULL`). Admin can also grant temporary per-vault access, sync session volunteers, or create revocable guest upload links.
+4. If the photographer has no account, admin creates a revocable guest link. The secret URL is shown once.
 
-### Contributor upload
+### Contributor & curator upload
 
-1. Contributor opens the assignment or guest link on their phone.
-2. They select any number of full-quality image/video files, complete the shot
-   checklist, read the opt-out notice, attest consent and optionally leave
-   handoff notes.
-3. Files go directly to private S3 in resumable chunks with live per-file
-   progress. Network failures keep resumable browser state; the contributor
-   reselects the same local files and taps Resume.
-4. The backend accepts each item only after S3 verifies its exact byte length.
-   Curators are notified when the batch is complete.
+1. Contributor opens the assignment or guest link on their phone. Curators and admins can also upload edited videos or additional footage into any assigned vault anytime via the **Upload / Add Edits** tab (bypassing the 72-hour contributor window).
+2. They select any number of full-quality image/video files, complete the shot checklist, read the opt-out notice, attest consent and optionally leave handoff notes.
+3. Files go directly to private S3 in resumable chunks with live per-file progress. Network failures keep resumable browser state; the contributor reselects the same local files and taps Resume.
+4. The backend accepts each item only after S3 verifies its exact byte length. Vault and standing curators are notified when the batch is complete.
 
-### Curator review and publication
+### Curator discovery, review, clipping, and social handoff
 
-1. Curator/admin opens the vault Review tab. Full originals are not loaded into
-   the grid automatically.
-2. They select items and explicitly request lightweight previews as needed.
-3. They shortlist, approve/reject and separately mark consent clear/restricted.
-   Fingerprint matches are shown as possible duplicates.
-4. One selected original downloads directly; multiple originals create a
-   background ZIP that expires after 24 hours. Each authorization and known
-   byte count is written to the transfer ledger.
-5. Publish succeeds only for approved/shortlisted and consent-cleared items.
-   Publishing copies the original bytes into a gallery album; the private
-   source remains the system of record.
-6. Access & Links manages people/capabilities. Exports & Bandwidth shows ZIP
-   status, upload bytes, authorized downloads and client-confirmed downloads.
+1. Curators reach their workspace in one click from:
+   - The conditional **Media Curator** sidebar section (**Assigned Vaults** with pending-review badge + **Curator Library**),
+   - First-class **Assigned Vaults** and **Curator Library** tabs inside `/account/media-vault` (reactive via Next `useSearchParams` without needing a page reload),
+   - The **Media Curator Workspace** card on `/account`, or
+   - **Volunteer Hub** (shown even before general Volunteer Hub registration when active assignments exist).
+2. The **Assigned Vaults** directory displays KPI totals (`Assigned vaults`, `Vaults with media`, `Total files`, `Awaiting review`), rich vault cards (capture date/time, colour-coded Programme badge, pool area/location, video/photo counts, bytes, `N to review`, `N social ready`), quick filters (`Has media` default when ≥1 vault has footage, `Needs review`, `All`, `Empty`), plus Search, Programme, Location, and Sort controls.
+3. Inside `/account/media-vault/[id]`, curators have **Review**, **Upload / Add Edits**, and **Exports** tabs with full editorial parity alongside Admin:
+   - Filter by review status, consent status, media type, tag, **Ready for social**, search (filename, tags, or curator notes), and sort.
+   - Click any video or photo to open the full-screen player/lightbox with **Previous/Next** keyboard/button navigation and an inline **Quick Triage Bar** (`Shortlist`, `Approve`, `Consent clear`, `Restrict`, `5★`, `Reject`, quick tag chips, and inline curator/social handoff `review_notes`).
+   - Cut 1–90s clips directly from the player with playhead-synced **Set Start/End = Current** + **Preview Clip**, and choose **Save clip to vault** (renders a clean H.264/AAC derivative linked via `source_media_id`, shortlisted + tagged `"Clip"`, exempt from 24h expiry, while preserving immutable originals) or **Download clip only**.
+   - Apply non-destructive bulk tags (`Add tags` default for multi-select, `Remove tags`, or `Replace all`) and bulk curator notes.
+   - Tag featured swimmers / associate sessions (`GET /vaults/{id}/member-search`), manage member visibility (`private` / `selected_members` / `session_participants`, clips & downloads toggles), and share approved + consent-cleared items with individual members.
+   - Queue full-quality ZIPs or 4:5 Social packs and download them directly from the auto-polling **Exports** tab.
+   - S3/vault item deletion, vault retention/settings, S3 bandwidth telemetry, and grant administration remain Admin-only.
 
-The product does not automatically transcode originals and does not use AI in
-this flow.
+The product does not automatically transcode originals and does not use AI in this flow.
 
 ---
 

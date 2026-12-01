@@ -1,3 +1,5 @@
+import { safeReturnPath } from "./returnPath";
+
 export type CachedPaymentIntent = {
   reference: string;
   checkout_url?: string | null;
@@ -9,6 +11,46 @@ export type CachedPaymentIntent = {
 
 const PAYMENT_INTENT_CACHE_KEY = "swimbuddz:payment:last_intent";
 const PAYMENT_INTENT_MAX_AGE_MS = 1000 * 60 * 60 * 6;
+const MEMBERSHIP_RETURN_PATH_KEY = "swimbuddz:membership-return-to";
+const COMMUNITY_WELCOME_KEY = "swimbuddz:community-activated-welcome";
+
+export function markCommunityActivatedWelcome() {
+  try {
+    window.sessionStorage.setItem(COMMUNITY_WELCOME_KEY, "1");
+  } catch {
+    // Ignore private browsing storage restrictions.
+  }
+}
+
+export function consumeCommunityActivatedWelcome(): boolean {
+  try {
+    const present = window.sessionStorage.getItem(COMMUNITY_WELCOME_KEY) === "1";
+    if (present) window.sessionStorage.removeItem(COMMUNITY_WELCOME_KEY);
+    return present;
+  } catch {
+    return false;
+  }
+}
+
+export function saveMembershipReturnPath(path: string | null) {
+  try {
+    const safePath = safeReturnPath(path);
+    if (safePath) window.sessionStorage.setItem(MEMBERSHIP_RETURN_PATH_KEY, safePath);
+    else window.sessionStorage.removeItem(MEMBERSHIP_RETURN_PATH_KEY);
+  } catch {
+    // The payment can still return to its default destination.
+  }
+}
+
+export function takeMembershipReturnPath(): string | null {
+  try {
+    const path = window.sessionStorage.getItem(MEMBERSHIP_RETURN_PATH_KEY);
+    window.sessionStorage.removeItem(MEMBERSHIP_RETURN_PATH_KEY);
+    return safeReturnPath(path);
+  } catch {
+    return null;
+  }
+}
 
 export function savePaymentIntentCache(
   intent: CachedPaymentIntent,

@@ -5,7 +5,6 @@ import {
   SwimRewards,
   type SwimProgress,
 } from "@/components/swims/SwimRewards";
-import { hasAcademyReadiness as isAcademyReadinessComplete } from "@/lib/academy-readiness";
 import { DashboardSkeleton } from "@/components/dashboard/DashboardSkeleton";
 import { GreetingHero, type ProgrammePill } from "@/components/dashboard/GreetingHero";
 import { MyPodCard } from "@/components/dashboard/MyPodCard";
@@ -16,10 +15,16 @@ import { YTDStatsOverview } from "@/components/dashboard/YTDStatsOverview";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useApi } from "@/hooks/useApi";
+import { mediaVaultApi, type VaultAssignmentSummary } from "@/lib/media-vault";
 import { useMemberProfile } from "@/lib/member-profile-context";
 import type { Announcement } from "@/lib/communications";
-import { loadPaymentIntentCache, type CachedPaymentIntent } from "@/lib/paymentCache";
+import {
+  consumeCommunityActivatedWelcome,
+  loadPaymentIntentCache,
+  type CachedPaymentIntent,
+} from "@/lib/paymentCache";
 import { getMyPod, type PodSummary } from "@/lib/pods";
+import { getMemberSetupStatus } from "@/lib/setup-status";
 import {
   fetchQuarterlyReport,
   fetchYTDAttendanceSummary,
@@ -32,12 +37,12 @@ import {
   getPaidMembershipTier,
   getRequestedTiers,
   getTierStatus,
-  hasTierContext,
   isTierPaid,
 } from "@/lib/tiers";
 import {
   ArrowRight,
   Award,
+  Film,
   Megaphone,
   Trophy,
   Calendar,
@@ -75,6 +80,14 @@ export default function MemberDashboardPage() {
   const [ytdStats, setYtdStats] = useState<MemberYtdAttendanceSummary | null>(null);
   const [myPod, setMyPod] = useState<PodSummary | null>(null);
   const [swimProgress, setSwimProgress] = useState<SwimProgress | null>(null);
+  const [showCommunityWelcome, setShowCommunityWelcome] = useState(false);
+  const [vaultSummary, setVaultSummary] = useState<VaultAssignmentSummary | null>(null);
+
+  useEffect(() => {
+    if (consumeCommunityActivatedWelcome()) {
+      setShowCommunityWelcome(true);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -137,6 +150,15 @@ export default function MemberDashboardPage() {
     getMyPod()
       .then(setMyPod)
       .catch(() => setMyPod(null));
+
+    mediaVaultApi
+      .myAssignmentSummary()
+      .then((summary) => {
+        if (summary && typeof summary === "object" && "has_assignments" in summary) {
+          setVaultSummary(summary);
+        }
+      })
+      .catch(() => setVaultSummary(null));
   }, [currentYear]);
 
   useEffect(() => {
@@ -166,75 +188,17 @@ export default function MemberDashboardPage() {
   }
 
   const firstName = member?.first_name || "Member";
-  // Extract nested data with safe defaults
-  const membership = member?.membership || {};
-  const profile = member?.profile || {};
-  const emergency = member?.emergency_contact || {};
-  const availability = member?.availability || {};
-
-  const communityActive = isTierPaid(member, "community");
+  const setupStatus = getMemberSetupStatus(member);
+  const communityActive = setupStatus.communityActive;
   const requestedTiers = getRequestedTiers(member);
   const wantsAcademy = requestedTiers.includes("academy");
   const wantsClub = requestedTiers.includes("club");
 
-  const clubContext = wantsClub || hasTierContext(member, "club");
-  const academyContext = wantsAcademy || hasTierContext(member, "academy");
-
-  const hasProfileBasics = Boolean(
-    member?.profile_photo_media_id && profile.gender && profile.date_of_birth
-  );
-  const hasCoreProfile = Boolean(
-    profile.phone && profile.country && profile.city && profile.time_zone
-  );
-  const hasSwimBackground = Boolean(
-    profile.swim_level &&
-      profile.deep_water_comfort &&
-      profile.personal_goals &&
-      String(profile.personal_goals).trim()
-  );
-  const hasSafetyLogistics = Boolean(
-    emergency.name &&
-      emergency.contact_relationship &&
-      emergency.phone &&
-      availability.preferred_locations &&
-      availability.preferred_locations.length > 0 &&
-      availability.preferred_times &&
-      availability.preferred_times.length > 0
-  );
-  const hasClubAvailability = Boolean(
-    availability.available_days && availability.available_days.length > 0
-  );
-  const hasClubReadiness = !clubContext || hasClubAvailability;
-
-  const needsProfileCore =
-    !hasProfileBasics ||
-    !profile.country ||
-    !profile.city ||
-    !profile.time_zone ||
-    !profile.swim_level ||
-    !hasSafetyLogistics ||
-    !hasSwimBackground;
-  const needsClubReadiness = clubContext && !hasClubAvailability;
-
-  const needsAcademyReadiness = academyContext && !isAcademyReadinessComplete(membership);
-  const hasAcademyReadiness = !academyContext || !needsAcademyReadiness;
-
-  const hasCoreOnboarding = hasProfileBasics && hasCoreProfile;
-  const onboardingReadyForPayment =
-    hasCoreOnboarding &&
-    hasSafetyLogistics &&
-    hasSwimBackground &&
-    hasClubReadiness &&
-    hasAcademyReadiness;
-  const needsOnboarding = !onboardingReadyForPayment;
-
-  // Calculate onboarding progress
-  const totalSteps = 1 + (clubContext ? 1 : 0) + (academyContext ? 1 : 0);
-  let completedSteps = 0;
-  if (!needsProfileCore) completedSteps++;
-  if (clubContext && !needsClubReadiness) completedSteps++;
-  if (academyContext && !needsAcademyReadiness) completedSteps++;
-  const progressPercent = Math.round((completedSteps / totalSteps) * 100);
+  const needsClubReadiness = setupStatus.clubContext && !setupStatus.hasClubReadiness;
+  const needsAcademyReadiness = setupStatus.academyContext && !setupStatus.hasAcademyReadiness;
+  const onboardingReadyForPayment = !setupStatus.needsSetup;
+  const needsOnboarding = setupStatus.needsSetup;
+  const progressPercent = setupStatus.progressPercent;
 
   const paidTier = getPaidMembershipTier(member);
   const tierLabel = getMembershipLabel(member);
@@ -293,6 +257,34 @@ export default function MemberDashboardPage() {
 
   return (
     <div className="space-y-5">
+      {/* ── Welcome Banner after fresh Community Activation ── */}
+      {showCommunityWelcome && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-950 shadow-sm"
+        >
+          <div className="flex items-start gap-3">
+            <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Welcome to SwimBuddz! Your Community membership is active.</p>
+              <p className="mt-0.5 text-sm text-emerald-800">
+                {needsOnboarding
+                  ? "Finish your quick swim setup below so coaches and pool hosts have your emergency contact and profile ready."
+                  : "You're all set — browse upcoming swims, events, and community spaces below."}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCommunityWelcome(false)}
+            aria-label="Dismiss welcome message"
+            className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* ── Section 1: Conditional Onboarding & Payment Recovery Banners ── */}
       {needsOnboarding && (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-600 via-cyan-500 to-blue-500 p-6 text-white shadow-lg">
@@ -301,13 +293,16 @@ export default function MemberDashboardPage() {
 
           <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <Sparkles className="h-5 w-5 text-amber-300" />
-                <span className="text-sm font-medium text-cyan-100">Complete Your Setup</span>
+              <div className="mb-1.5 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-cyan-50">
+                <span>
+                  {setupStatus.remainingCount}{" "}
+                  {setupStatus.remainingCount === 1 ? "step" : "steps"} remaining · ~2 min
+                </span>
               </div>
-              <h2 className="text-2xl font-bold mb-2">You&apos;re {progressPercent}% there!</h2>
-              <p className="text-cyan-100 text-sm max-w-md">
-                Complete a few quick steps to unlock all features and get the most out of SwimBuddz.
+              <h2 className="text-2xl font-bold mb-2">Complete your swim setup</h2>
+              <p className="text-cyan-100 text-sm max-w-lg">
+                {communityActive && "Your membership is active. "}
+                Add your profile details, emergency contact and swimming background before your first swim.
               </p>
 
               <div className="mt-4 flex items-center gap-3">
@@ -317,34 +312,31 @@ export default function MemberDashboardPage() {
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <span className="text-sm font-semibold">{progressPercent}%</span>
+                <span className="text-sm font-semibold">
+                  {setupStatus.completedCount}/{setupStatus.totalCount} ({progressPercent}%)
+                </span>
               </div>
 
-              <ul className="mt-4 space-y-2">
-                <li className="flex items-center gap-2 text-sm">
-                  {needsProfileCore ? (
-                    <Circle className="h-4 w-4 text-cyan-200" />
-                  ) : (
-                    <CheckCircle className="h-4 w-4 text-emerald-300" />
-                  )}
-                  <span className={needsProfileCore ? "text-white" : "text-cyan-200 line-through"}>
-                    Complete profile, safety, and swim basics
-                  </span>
-                </li>
-                {clubContext && (
-                  <li className="flex items-center gap-2 text-sm">
-                    {needsClubReadiness ? (
-                      <Circle className="h-4 w-4 text-cyan-200" />
+              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                {setupStatus.steps.map((step) => (
+                  <li key={step.key} className="flex items-center gap-2 text-sm">
+                    {step.complete ? (
+                      <CheckCircle className="h-4 w-4 shrink-0 text-emerald-300" />
                     ) : (
-                      <CheckCircle className="h-4 w-4 text-emerald-300" />
+                      <Circle className="h-4 w-4 shrink-0 text-cyan-200" />
                     )}
-                    <span
-                      className={needsClubReadiness ? "text-white" : "text-cyan-200 line-through"}
-                    >
-                      Complete Club readiness
-                    </span>
+                    {step.complete ? (
+                      <span className="text-cyan-100 line-through">{step.label}</span>
+                    ) : (
+                      <Link
+                        href={step.href}
+                        className="font-medium text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+                      >
+                        {step.label}
+                      </Link>
+                    )}
                   </li>
-                )}
+                ))}
               </ul>
             </div>
 
@@ -626,6 +618,40 @@ export default function MemberDashboardPage() {
           <QuarterlyReportWidget />
         </div>
       </details>
+
+      {/* ── Section 10: Media Curator Shortcut Card (conditional) ── */}
+      {vaultSummary?.has_assignments && (
+        <Link href="/account/media-vault?view=assignments" className="block">
+          <Card className="p-5 border-indigo-200 bg-gradient-to-r from-indigo-50 to-cyan-50/70 hover:shadow-lg transition-shadow">
+            <div className="flex items-center gap-4">
+              <div className="rounded-xl bg-indigo-100 p-3">
+                <Film className="h-6 w-6 text-indigo-700" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold text-indigo-950">Media Curator Workspace</h3>
+                  {vaultSummary.is_standing_curator && (
+                    <span className="rounded-full bg-indigo-200/70 px-2 py-0.5 text-[11px] font-semibold text-indigo-900">
+                      Standing Curator
+                    </span>
+                  )}
+                  {vaultSummary.pending_review_count > 0 && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                      {vaultSummary.pending_review_count} awaiting review
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-sm text-indigo-800">
+                  {vaultSummary.non_empty_vault_count} vault
+                  {vaultSummary.non_empty_vault_count === 1 ? "" : "s"} with media across{" "}
+                  {vaultSummary.assigned_vault_count} assigned — sort, tag, clip, and prepare social handoffs.
+                </p>
+              </div>
+              <ArrowRight className="h-5 w-5 shrink-0 text-indigo-400" />
+            </div>
+          </Card>
+        </Link>
+      )}
 
       {/* ── Section 11: Coach Card (conditional) ── */}
       {member?.coach_profile && (

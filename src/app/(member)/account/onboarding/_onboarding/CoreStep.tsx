@@ -33,9 +33,16 @@ type Props = {
   setCoreForm: React.Dispatch<React.SetStateAction<CoreFormState>>;
   saving: boolean;
   setSaving: (saving: boolean) => void;
+  timeZoneAutoDetected?: boolean;
 };
 
-export function CoreStep({ coreForm, setCoreForm, saving, setSaving }: Props) {
+export function CoreStep({
+  coreForm,
+  setCoreForm,
+  saving,
+  setSaving,
+  timeZoneAutoDetected = false,
+}: Props) {
   const [pendingPhoto, setPendingPhoto] = useState<{
     file: File;
     objectUrl: string;
@@ -254,6 +261,9 @@ export function CoreStep({ coreForm, setCoreForm, saving, setSaving }: Props) {
         onChange={(value) => setCoreForm((prev) => ({ ...prev, timeZone: value }))}
         required
         name="timeZone"
+        helperNote={
+          timeZoneAutoDetected ? "Auto-detected from your device — tap × to change" : undefined
+        }
       />
     </div>
   );

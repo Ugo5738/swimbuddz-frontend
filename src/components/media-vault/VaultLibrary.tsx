@@ -44,6 +44,10 @@ export function VaultLibrary({ vaults, admin = false }: { vaults: MediaVault[]; 
   const viewingVideo = data?.items.find((item) => item.id === viewingVideoId);
   const viewingVault = vaults.find((vault) => vault.id === viewingVideo?.vault_id);
   const canRequestVideo = admin || Boolean(viewingVault?.effective_role);
+  const canEditViewingClip =
+    admin ||
+    viewingVault?.effective_role === "curator" ||
+    viewingVault?.effective_role === "admin";
 
   const requestVideoPreview = async (item: VaultMedia, force = false) => {
     setVideoWorking(true);
@@ -511,13 +515,14 @@ export function VaultLibrary({ vaults, admin = false }: { vaults: MediaVault[]; 
       )}
       {viewingVideo && (
         <VaultVideoDialog
-          canEditClip={admin}
+          canEditClip={canEditViewingClip}
           item={viewingVideo}
           working={videoWorking}
           error={videoError}
           canRequest={canRequestVideo}
           onError={() => setVideoError(true)}
           onRequest={(force) => void requestVideoPreview(viewingVideo, force)}
+          onSavedToVault={() => setRevision((value) => value + 1)}
           onClose={() => setViewingVideoId(null)}
         />
       )}
