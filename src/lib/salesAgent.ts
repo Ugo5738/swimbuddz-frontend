@@ -60,6 +60,7 @@ export type DraftReply = {
   langfuse_trace_id: string | null;
   alert_sent_at: string | null;
   created_at: string;
+  prospect_external_user_id?: string | null;
   prospect_handle: string | null;
   prospect_name: string | null;
   prospect_stage: string | null;
@@ -187,6 +188,8 @@ export const salesAgentApi = {
     ),
   getConversation: (conversationId: string) =>
     apiGet<ConversationDetail>(`${BASE}/conversations/${conversationId}`, { auth: true }),
+  resumeConversationAi: (conversationId: string) =>
+    apiPost<ConversationDetail>(`${BASE}/conversations/${conversationId}/resume`, {}, { auth: true }),
   approveDraft: (
     draftId: string,
     payload: {

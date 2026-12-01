@@ -213,6 +213,24 @@ function AdminSalesAgentContent() {
     }
   };
 
+  const handleResumeAi = async (conversationId: string) => {
+    setBusyAction(true);
+    setFeedback(null);
+    try {
+      const updated = await salesAgentApi.resumeConversationAi(conversationId);
+      setConversation(updated);
+      await loadCore();
+      setFeedback({
+        kind: "ok",
+        text: "AI resumed on this thread. Any queued inbound messages will be drafted shortly.",
+      });
+    } catch (err) {
+      setFeedback({ kind: "err", text: err instanceof Error ? err.message : "Failed to resume AI." });
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
   const handleReject = async (pauseMinutes?: number) => {
     if (!selectedDraft) return;
     setBusyAction(true);
@@ -582,10 +600,21 @@ function AdminSalesAgentContent() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-semibold text-slate-900">
-                            {d.prospect_handle || d.prospect_name || "Prospect"}
-                          </span>
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                          <div className="min-w-0">
+                            <span className="block truncate text-sm font-semibold text-slate-900">
+                              {d.prospect_name ||
+                                d.prospect_handle ||
+                                (d.prospect_external_user_id
+                                  ? `IG #${d.prospect_external_user_id.slice(-6)}`
+                                  : "Prospect")}
+                            </span>
+                            {d.prospect_name && d.prospect_handle && (
+                              <span className="block truncate text-[11px] text-slate-500">
+                                {d.prospect_handle}
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
                             {d.intent}
                           </span>
                         </div>
@@ -598,6 +627,9 @@ function AdminSalesAgentContent() {
                           </span>
                           <span className="text-slate-500">
                             {Math.round(d.confidence * 100)}% conf
+                          </span>
+                          <span className="text-slate-400">
+                            · {new Date(d.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                           {d.policy_flags_json.length > 0 && (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
@@ -624,7 +656,19 @@ function AdminSalesAgentContent() {
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
                       <h2 className="text-base font-bold text-slate-900">
-                        {selectedDraft.prospect_name || selectedDraft.prospect_handle || "Prospect"}{" "}
+                        {conversation?.prospect.display_name ||
+                          selectedDraft.prospect_name ||
+                          conversation?.prospect.handle ||
+                          selectedDraft.prospect_handle ||
+                          (conversation?.prospect.external_user_id
+                            ? `IG #${conversation.prospect.external_user_id}`
+                            : "Prospect")}{" "}
+                        {(conversation?.prospect.handle || selectedDraft.prospect_handle) &&
+                          (conversation?.prospect.display_name || selectedDraft.prospect_name) && (
+                            <span className="text-sm font-medium text-cyan-700">
+                              {conversation?.prospect.handle || selectedDraft.prospect_handle}
+                            </span>
+                          )}{" "}
                         <span className="text-sm font-normal text-slate-500">
                           ({selectedDraft.channel_platform || "instagram"} · stage:{" "}
                           {selectedDraft.prospect_stage || "new"})
@@ -663,29 +707,71 @@ function AdminSalesAgentContent() {
                     </div>
                   )}
 
+                  {/* Human Takeover Banner */}
+                  {conversation?.human_takeover_until &&
+                    new Date(conversation.human_takeover_until).getTime() > Date.now() && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        <span>
+                          AI paused (human takeover) until{" "}
+                          <strong>
+                            {new Date(conversation.human_takeover_until).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </strong>
+                          .
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => void handleResumeAi(conversation.id)}
+                          className="rounded-md bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                        >
+                          Resume AI Now
+                        </button>
+                      </div>
+                    )}
+
                   {/* Conversation History */}
                   <div className="max-h-60 space-y-2 overflow-y-auto rounded-lg bg-slate-50 p-3">
-                    {(conversation?.messages || []).map((m) => (
-                      <div
-                        key={m.id}
-                        className={`flex ${
-                          m.direction === "outbound" ? "justify-end" : "justify-start"
-                        }`}
-                      >
+                    {(conversation?.messages || []).map((m) => {
+                      const senderLabel =
+                        m.direction === "inbound"
+                          ? conversation?.prospect.handle ||
+                            conversation?.prospect.display_name ||
+                            "Prospect"
+                          : m.sender_type === "human_owner"
+                            ? "Owner"
+                            : "SwimBuddz AI";
+                      const timeLabel = m.created_at
+                        ? new Date(m.created_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "";
+                      return (
                         <div
-                          className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${
-                            m.direction === "outbound"
-                              ? "bg-cyan-600 text-white"
-                              : "border border-slate-200 bg-white text-slate-800"
+                          key={m.id}
+                          className={`flex ${
+                            m.direction === "outbound" ? "justify-end" : "justify-start"
                           }`}
                         >
-                          <div className="mb-0.5 text-[10px] opacity-75">
-                            {m.sender_type}
+                          <div
+                            className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${
+                              m.direction === "outbound"
+                                ? "bg-cyan-600 text-white"
+                                : "border border-slate-200 bg-white text-slate-800"
+                            }`}
+                          >
+                            <div className="mb-0.5 flex items-center justify-between gap-3 text-[10px] opacity-75">
+                              <span>{senderLabel}</span>
+                              {timeLabel && <span>{timeLabel}</span>}
+                            </div>
+                            <p className="whitespace-pre-wrap">{m.text || `[${m.media_type}]`}</p>
                           </div>
-                          <p className="whitespace-pre-wrap">{m.text || `[${m.media_type}]`}</p>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Skills & Tools Used */}
