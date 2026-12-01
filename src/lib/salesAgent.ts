@@ -1,10 +1,15 @@
-import { apiGet, apiPatch, apiPost } from "./api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
 
 export type SalesTenant = {
   id: string;
   slug: string;
   name: string;
   is_active: boolean;
+  currency: string;
+  timezone: string;
+  brand_summary: string | null;
+  link_destinations_json: Record<string, string>;
+  policy_config_json: Record<string, unknown>;
   tool_adapter: string;
   tool_base_url: string;
   public_web_url: string;
@@ -23,6 +28,17 @@ export type SalesTenant = {
   meta_configured: boolean;
   brevo_configured: boolean;
   telegram_token_configured: boolean;
+};
+
+export type TenantCreatePayload = {
+  name: string;
+  slug: string;
+  public_web_url: string;
+  brand_summary?: string;
+  currency?: string;
+  timezone?: string;
+  tool_adapter?: "mcp_only" | "knowledge_only" | "swimbuddz_http";
+  alert_emails_json?: string[];
 };
 
 export type ChannelAccount = {
@@ -163,14 +179,89 @@ export type EvalRun = {
   completed_at: string | null;
 };
 
+export type KnowledgeDoc = {
+  id: string;
+  tenant_id: string;
+  title: string;
+  category: string;
+  source_type: string;
+  source_url: string | null;
+  content_markdown: string;
+  chunk_count: number;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type KnowledgeSearchHit = {
+  doc_id: string;
+  title: string;
+  category: string;
+  heading: string | null;
+  source_url: string | null;
+  excerpt: string;
+  score: number;
+};
+
+export type McpServer = {
+  id: string;
+  tenant_id: string;
+  name: string;
+  server_url: string;
+  auth_header_name: string;
+  has_auth_token: boolean;
+  allowed_tools_json: string[];
+  cached_tools_json: Array<{
+    name: string;
+    description?: string;
+    parameters?: Record<string, unknown>;
+  }>;
+  last_synced_at: string | null;
+  last_error: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ResolvedTool = {
+  name: string;
+  description: string;
+  source: "builtin" | "swimbuddz_http" | "mcp" | string;
+  server_name: string | null;
+  parameters: Record<string, unknown>;
+};
+
 const BASE = "/api/v1/sales-agent/admin";
 
-export const salesAgentApi = {
-  getTenant: () => apiGet<SalesTenant>(`${BASE}/tenant`, { auth: true }),
-  updateTenant: (payload: Partial<SalesTenant>) =>
-    apiPatch<SalesTenant>(`${BASE}/tenant`, payload, { auth: true }),
+let activeTenantId: string | null = null;
 
-  listChannels: () => apiGet<ChannelAccount[]>(`${BASE}/channels`, { auth: true }),
+export function setActiveSalesTenantId(tenantId: string | null) {
+  activeTenantId = tenantId;
+}
+
+export function getActiveSalesTenantId(): string | null {
+  return activeTenantId;
+}
+
+function tenantOpts() {
+  const headers: Record<string, string> = {};
+  if (activeTenantId) {
+    headers["X-Sales-Agent-Tenant-Id"] = activeTenantId;
+  }
+  return { auth: true, headers };
+}
+
+export const salesAgentApi = {
+  listTenants: () => apiGet<SalesTenant[]>(`${BASE}/tenants`, { auth: true }),
+  createTenant: (payload: TenantCreatePayload) =>
+    apiPost<SalesTenant>(`${BASE}/tenants`, payload, { auth: true }),
+
+  getTenant: () => apiGet<SalesTenant>(`${BASE}/tenant`, tenantOpts()),
+  updateTenant: (payload: Partial<SalesTenant>) =>
+    apiPatch<SalesTenant>(`${BASE}/tenant`, payload, tenantOpts()),
+
+  listChannels: () => apiGet<ChannelAccount[]>(`${BASE}/channels`, tenantOpts()),
   upsertChannel: (payload: {
     platform: "instagram" | "whatsapp" | "simulator";
     external_account_id: string;
@@ -179,17 +270,17 @@ export const salesAgentApi = {
     access_token?: string;
     api_host?: string;
     is_active?: boolean;
-  }) => apiPost<ChannelAccount>(`${BASE}/channels`, payload, { auth: true }),
+  }) => apiPost<ChannelAccount>(`${BASE}/channels`, payload, tenantOpts()),
 
   listDrafts: (status?: string) =>
     apiGet<DraftReply[]>(
       `${BASE}/drafts${status ? `?approval_status=${encodeURIComponent(status)}` : ""}`,
-      { auth: true }
+      tenantOpts()
     ),
   getConversation: (conversationId: string) =>
-    apiGet<ConversationDetail>(`${BASE}/conversations/${conversationId}`, { auth: true }),
+    apiGet<ConversationDetail>(`${BASE}/conversations/${conversationId}`, tenantOpts()),
   resumeConversationAi: (conversationId: string) =>
-    apiPost<ConversationDetail>(`${BASE}/conversations/${conversationId}/resume`, {}, { auth: true }),
+    apiPost<ConversationDetail>(`${BASE}/conversations/${conversationId}/resume`, {}, tenantOpts()),
   approveDraft: (
     draftId: string,
     payload: {
@@ -198,26 +289,65 @@ export const salesAgentApi = {
       promote_to_eval?: boolean;
       eval_title?: string;
     }
-  ) => apiPost<DraftReply>(`${BASE}/drafts/${draftId}/approve`, payload, { auth: true }),
+  ) => apiPost<DraftReply>(`${BASE}/drafts/${draftId}/approve`, payload, tenantOpts()),
   rejectDraft: (draftId: string, payload: { reason?: string; pause_ai_minutes?: number }) =>
-    apiPost<DraftReply>(`${BASE}/drafts/${draftId}/reject`, payload, { auth: true }),
+    apiPost<DraftReply>(`${BASE}/drafts/${draftId}/reject`, payload, tenantOpts()),
 
   simulateTurn: (payload: {
     prospect_handle: string;
     prospect_name: string;
     message_text: string;
     media_type?: string;
-  }) => apiPost<DraftReply>(`${BASE}/simulate`, payload, { auth: true }),
+  }) => apiPost<DraftReply>(`${BASE}/simulate`, payload, tenantOpts()),
 
-  listSkills: () => apiGet<Skill[]>(`${BASE}/skills`, { auth: true }),
+  listSkills: () => apiGet<Skill[]>(`${BASE}/skills`, tenantOpts()),
   createSkillVersion: (
     skillId: string,
     payload: { markdown_body: string; change_summary?: string; activate_immediately?: boolean }
-  ) => apiPost<SkillVersion>(`${BASE}/skills/${skillId}/versions`, payload, { auth: true }),
+  ) => apiPost<SkillVersion>(`${BASE}/skills/${skillId}/versions`, payload, tenantOpts()),
   activateSkillVersion: (skillId: string, versionId: string) =>
-    apiPost<SkillVersion>(`${BASE}/skills/${skillId}/versions/${versionId}/activate`, {}, { auth: true }),
+    apiPost<SkillVersion>(
+      `${BASE}/skills/${skillId}/versions/${versionId}/activate`,
+      {},
+      tenantOpts()
+    ),
 
-  listEvalCases: () => apiGet<EvalCase[]>(`${BASE}/evals/cases`, { auth: true }),
-  listEvalRuns: () => apiGet<EvalRun[]>(`${BASE}/evals/runs`, { auth: true }),
-  runEvals: () => apiPost<EvalRun>(`${BASE}/evals/run`, {}, { auth: true }),
+  listEvalCases: () => apiGet<EvalCase[]>(`${BASE}/evals/cases`, tenantOpts()),
+  listEvalRuns: () => apiGet<EvalRun[]>(`${BASE}/evals/runs`, tenantOpts()),
+  runEvals: () => apiPost<EvalRun>(`${BASE}/evals/run`, {}, tenantOpts()),
+
+  // Layer 1: Knowledge Base
+  listKnowledge: (category?: string) =>
+    apiGet<KnowledgeDoc[]>(
+      `${BASE}/knowledge${category && category !== "all" ? `?category=${encodeURIComponent(category)}` : ""}`,
+      tenantOpts()
+    ),
+  createKnowledge: (payload: { title: string; category: string; content_markdown: string }) =>
+    apiPost<KnowledgeDoc>(`${BASE}/knowledge`, payload, tenantOpts()),
+  importKnowledgeUrl: (payload: { url: string; title?: string; category?: string }) =>
+    apiPost<KnowledgeDoc>(`${BASE}/knowledge/import-url`, payload, tenantOpts()),
+  updateKnowledge: (
+    docId: string,
+    payload: { title?: string; category?: string; content_markdown?: string; is_active?: boolean }
+  ) => apiPatch<KnowledgeDoc>(`${BASE}/knowledge/${docId}`, payload, tenantOpts()),
+  deleteKnowledge: (docId: string) =>
+    apiDelete<{ deleted: boolean }>(`${BASE}/knowledge/${docId}`, tenantOpts()),
+  searchKnowledge: (payload: { query: string; category?: string; limit?: number }) =>
+    apiPost<KnowledgeSearchHit[]>(`${BASE}/knowledge/search`, payload, tenantOpts()),
+
+  // Layer 2: Tools & Universal MCP Servers
+  listResolvedTools: () => apiGet<ResolvedTool[]>(`${BASE}/tools`, tenantOpts()),
+  listMcpServers: () => apiGet<McpServer[]>(`${BASE}/mcp-servers`, tenantOpts()),
+  upsertMcpServer: (payload: {
+    name: string;
+    server_url: string;
+    auth_header_name?: string;
+    auth_token?: string;
+    allowed_tools_json?: string[];
+    is_active?: boolean;
+  }) => apiPost<McpServer>(`${BASE}/mcp-servers`, payload, tenantOpts()),
+  syncMcpServer: (serverId: string) =>
+    apiPost<McpServer>(`${BASE}/mcp-servers/${serverId}/sync`, {}, tenantOpts()),
+  deleteMcpServer: (serverId: string) =>
+    apiDelete<{ deleted: boolean }>(`${BASE}/mcp-servers/${serverId}`, tenantOpts()),
 };
