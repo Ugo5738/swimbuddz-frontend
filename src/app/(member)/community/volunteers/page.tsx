@@ -10,6 +10,10 @@ import { StatsCard } from "@/components/ui/StatsCard";
 import { OpportunityCard } from "@/components/volunteers/OpportunityCard";
 import { RoleDetailModal } from "@/components/volunteers/RoleDetailModal";
 import {
+  mediaVaultApi,
+  type VaultAssignmentSummary,
+} from "@/lib/media-vault";
+import {
   CATEGORY_GROUPS,
   CATEGORY_LABELS,
   RECOGNITION_LABELS,
@@ -43,6 +47,8 @@ export default function VolunteerHubPage() {
   const [upcoming, setUpcoming] = useState<VolunteerOpportunity[]>([]);
   const [summary, setSummary] = useState<HoursSummary | null>(null);
   const [rewards, setRewards] = useState<VolunteerReward[]>([]);
+  const [vaultSummary, setVaultSummary] =
+    useState<VaultAssignmentSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -73,12 +79,16 @@ export default function VolunteerHubPage() {
     setLoading(true);
     setError(null);
     try {
-      const [rolesData, upcomingData] = await Promise.all([
+      const [rolesData, upcomingData, mediaSummary] = await Promise.all([
         VolunteersApi.listRoles(),
         VolunteersApi.listUpcomingOpportunities(),
+        mediaVaultApi.myAssignmentSummary().catch(() => null),
       ]);
       setRoles(rolesData);
       setUpcoming(upcomingData);
+      if (mediaSummary && typeof mediaSummary === "object" && "has_assignments" in mediaSummary) {
+        setVaultSummary(mediaSummary);
+      }
 
       try {
         const profileData = await VolunteersApi.getMyProfile();
@@ -213,6 +223,7 @@ export default function VolunteerHubPage() {
         error={error}
         detailRole={detailRole}
         onCloseDetail={() => setDetailRole(null)}
+        vaultSummary={vaultSummary}
       />
     );
   }
@@ -240,11 +251,7 @@ export default function VolunteerHubPage() {
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-3 rounded-xl border border-cyan-100 bg-cyan-50 p-4">
-        <div className="min-w-0 flex-1"><p className="font-semibold text-cyan-900">Volunteer media assignments</p><p className="text-sm text-cyan-800">Access your assigned vaults, contribute media and use the shared vault library where your role permits.</p></div>
-        <Link href="/account/media-vault?view=assignments" className="inline-flex min-h-11 items-center rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white">My assigned vaults</Link>
-        <Link href="/account/media-vault?view=volunteer" className="inline-flex min-h-11 items-center rounded-lg border border-cyan-700 px-4 text-sm font-semibold text-cyan-800">Volunteer media library</Link>
-      </div>
+      <VolunteerMediaAssignmentsCard summary={vaultSummary} />
       {error && <Alert variant="error">{error}</Alert>}
       {actionMsg && <Alert variant="success">{actionMsg}</Alert>}
 
@@ -486,6 +493,55 @@ export default function VolunteerHubPage() {
   );
 }
 
+// ── Media assignments banner (shown to registered volunteers AND curators in onboarding) ──
+
+function VolunteerMediaAssignmentsCard({
+  summary,
+}: {
+  summary: VaultAssignmentSummary | null;
+}) {
+  const vaultCount = summary?.assigned_vault_count ?? 0;
+  const pendingCount = summary?.pending_review_count ?? 0;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-cyan-200 bg-cyan-50 p-4">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-semibold text-cyan-950">
+            Volunteer media assignments
+          </p>
+          {summary?.is_standing_curator && (
+            <span className="rounded-full bg-cyan-200/80 px-2.5 py-0.5 text-xs font-semibold text-cyan-900">
+              Standing Curator
+            </span>
+          )}
+          {pendingCount > 0 && (
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+              {pendingCount} awaiting review
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-cyan-900/85">
+          {summary?.has_assignments
+            ? `You have ${vaultCount} assigned vault${vaultCount === 1 ? "" : "s"}${summary.non_empty_vault_count ? ` (${summary.non_empty_vault_count} with media)` : ""}. Sort, tag, clip, and prepare videos for social and members.`
+            : "Access your assigned vaults, contribute media and use the shared vault library where your role permits."}
+        </p>
+      </div>
+      <Link
+        href="/account/media-vault?view=assignments"
+        className="inline-flex min-h-11 items-center rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white hover:bg-cyan-800"
+      >
+        My assigned vaults
+      </Link>
+      <Link
+        href="/account/media-vault?view=volunteer"
+        className="inline-flex min-h-11 items-center rounded-lg border border-cyan-700 bg-white px-4 text-sm font-semibold text-cyan-800 hover:bg-cyan-50"
+      >
+        Curator media library
+      </Link>
+    </div>
+  );
+}
+
 // ── Onboarding view (unregistered members) ────────────────────────────
 
 interface OnboardingViewProps {
@@ -504,6 +560,7 @@ interface OnboardingViewProps {
   error: string | null;
   detailRole: VolunteerRole | null;
   onCloseDetail: () => void;
+  vaultSummary: VaultAssignmentSummary | null;
 }
 
 function OnboardingView({
@@ -518,6 +575,7 @@ function OnboardingView({
   error,
   detailRole,
   onCloseDetail,
+  vaultSummary,
 }: OnboardingViewProps) {
   return (
     <div className="mx-auto max-w-6xl space-y-6 py-4 md:py-8 pb-24">
@@ -530,6 +588,10 @@ function OnboardingView({
           opportunities. You can change these anytime.
         </p>
       </header>
+
+      {vaultSummary?.has_assignments && (
+        <VolunteerMediaAssignmentsCard summary={vaultSummary} />
+      )}
 
       {error && <Alert variant="error">{error}</Alert>}
 

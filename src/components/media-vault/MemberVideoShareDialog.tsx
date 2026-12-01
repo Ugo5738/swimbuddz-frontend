@@ -2,17 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "@/lib/api";
-import type { VaultMedia } from "@/lib/media-vault";
+import { mediaVaultApi, type VaultMedia } from "@/lib/media-vault";
 import { toast } from "sonner";
 
-type Member = { id: string; first_name: string; last_name: string; email: string };
+type Member = { id: string; first_name: string; last_name: string; email?: string | null };
 type Result = { affected_count: number };
 
 export function MemberVideoShareDialog({
-  vaultId, videos, onClose,
+  vaultId, videos, admin = true, onClose,
 }: {
   vaultId: string;
   videos: VaultMedia[];
+  admin?: boolean;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -31,12 +32,15 @@ export function MemberVideoShareDialog({
     if (member || query.trim().length < 2) { setHits([]); return; }
     let active = true;
     const timeout = setTimeout(() => {
-      apiGet<Member[]>(`/api/v1/members/?limit=20&search=${encodeURIComponent(query.trim())}`, { auth: true })
+      const lookup = admin
+        ? apiGet<Member[]>(`/api/v1/members/?limit=20&search=${encodeURIComponent(query.trim())}`, { auth: true })
+        : mediaVaultApi.searchVaultMembers(vaultId, query.trim(), 15);
+      lookup
         .then((rows) => { if (active) setHits(rows.slice(0, 10)); })
         .catch(() => { if (active) setHits([]); });
     }, 250);
     return () => { active = false; clearTimeout(timeout); };
-  }, [query, member]);
+  }, [query, member, admin, vaultId]);
 
   const submit = async () => {
     if (!member || !videos.length || (action === "grant" && !eligible)) return;
@@ -90,13 +94,13 @@ export function MemberVideoShareDialog({
             <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border bg-white shadow-xl">
               {hits.map((entry) => (
                 <button type="button" key={entry.id} className="block w-full px-3 py-2 text-left text-sm hover:bg-cyan-50"
-                  onClick={() => { setMember(entry); setQuery(`${entry.first_name} ${entry.last_name} (${entry.email})`); setHits([]); }}>
-                  {entry.first_name} {entry.last_name} · {entry.email}
+                  onClick={() => { setMember(entry); setQuery(entry.email ? `${entry.first_name} ${entry.last_name} (${entry.email})` : `${entry.first_name} ${entry.last_name}`); setHits([]); }}>
+                  {entry.first_name} {entry.last_name}{entry.email ? ` · ${entry.email}` : ""}
                 </button>
               ))}
             </div>
           )}
-          {member && <p className="mt-1 text-xs text-emerald-700">Selected: {member.email}</p>}
+          {member && <p className="mt-1 text-xs text-emerald-700">Selected: {member.email || `${member.first_name} ${member.last_name}`}</p>}
         </div>
         <button type="button" onClick={submit}
           disabled={saving || !member || (action === "grant" && !eligible)}

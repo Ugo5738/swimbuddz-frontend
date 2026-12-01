@@ -22261,6 +22261,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/vaults/my-assignments/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Vault Assignment Summary
+         * @description Lightweight summary of a member's active contributor/curator/admin vault assignments.
+         *
+         *     Avoids cross-service attendance calls so MemberLayout and Dashboard can
+         *     conditionally surface Media Curator navigation with minimal latency.
+         */
+        get: operations["get_my_vault_assignment_summary_media_vaults_my_assignments_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/vaults/standing-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Standing Grants
+         * @description List standing operational media vault curators/collaborators (Admin only).
+         */
+        get: operations["list_standing_grants_media_vaults_standing_grants_get"];
+        put?: never;
+        /**
+         * Create Standing Grant
+         * @description Assign a member a standing role across all existing and future operational vaults.
+         */
+        post: operations["create_standing_grant_media_vaults_standing_grants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/vaults/standing-grants/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Standing Grant
+         * @description Revoke a standing media vault grant immediately across all operational vaults.
+         */
+        delete: operations["revoke_standing_grant_media_vaults_standing_grants__grant_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/vaults": {
         parameters: {
             query?: never;
@@ -22763,7 +22830,7 @@ export interface paths {
         put?: never;
         /**
          * Request Member Clip
-         * @description Queue a short derivative from an existing private playback proxy.
+         * @description Queue a short clip derivative or (for curators/admins) save a trimmed clip into the vault.
          */
         post: operations["request_member_clip_media_vaults_my_videos__media_item_id__clips_post"];
         delete?: never;
@@ -22789,6 +22856,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/vaults/{vault_id}/member-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Members For Vault Curation
+         * @description Curator-scoped swimmer lookup for tagging featured members and individual sharing.
+         */
+        get: operations["search_members_for_vault_curation_media_vaults__vault_id__member_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/vaults/{vault_id}/items/visibility": {
         parameters: {
             query?: never;
@@ -22804,7 +22891,7 @@ export interface paths {
         head?: never;
         /**
          * Change Session Media Visibility
-         * @description Admins decide whether reviewed footage may be seen by attendees.
+         * @description Curators and admins decide whether reviewed footage may be seen by attendees.
          */
         patch: operations["change_session_media_visibility_media_vaults__vault_id__items_visibility_patch"];
         trace?: never;
@@ -34101,8 +34188,12 @@ export interface components {
             starts_at: string;
             /** Location Name */
             location_name?: string | null;
+            /** Location Address */
+            location_address?: string | null;
             /** Location */
             location?: string | null;
+            /** Cohort Id */
+            cohort_id?: string | null;
             /** Club Id */
             club_id?: string | null;
             /** Pod Id */
@@ -36671,6 +36762,10 @@ export interface components {
             enrolled_count?: number | null;
             /** Is Full */
             is_full?: boolean | null;
+            /** Effective Tuition Ngn */
+            effective_tuition_ngn?: number | null;
+            /** Effective Membership Policy */
+            effective_membership_policy?: ("open" | "active_required" | "included") | null;
         };
         /**
          * CohortStatus
@@ -49701,6 +49796,11 @@ export interface components {
              */
             is_active: boolean;
             /**
+             * Allow Backorder
+             * @default false
+             */
+            allow_backorder: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -49792,6 +49892,13 @@ export interface components {
             requires_size_chart_ack: boolean;
             /** Size Chart Url */
             size_chart_url?: string | null;
+            /**
+             * Is Preorder
+             * @default false
+             */
+            is_preorder: boolean;
+            /** Preorder Lead Days */
+            preorder_lead_days?: number | null;
         };
         /** CartItemUpdate */
         CartItemUpdate: {
@@ -51408,6 +51515,11 @@ export interface components {
              * @default true
              */
             is_active: boolean;
+            /**
+             * Allow Backorder
+             * @default false
+             */
+            allow_backorder: boolean;
         };
         /** ProductVariantUpdate */
         ProductVariantUpdate: {
@@ -51427,6 +51539,8 @@ export interface components {
             weight_grams?: number | null;
             /** Is Active */
             is_active?: boolean | null;
+            /** Allow Backorder */
+            allow_backorder?: boolean | null;
         };
         /**
          * ProductVariantWithInventory
@@ -51450,6 +51564,11 @@ export interface components {
              * @default true
              */
             is_active: boolean;
+            /**
+             * Allow Backorder
+             * @default false
+             */
+            allow_backorder: boolean;
             /**
              * Id
              * Format: uuid
@@ -51646,6 +51765,11 @@ export interface components {
              * @default true
              */
             is_active: boolean;
+            /**
+             * Allow Backorder
+             * @default false
+             */
+            allow_backorder: boolean;
             /**
              * Id
              * Format: uuid
@@ -53755,6 +53879,10 @@ export interface components {
             rejection_reason?: string | null;
             /** Labels */
             labels?: string[] | null;
+            /** Add Labels */
+            add_labels?: string[] | null;
+            /** Remove Labels */
+            remove_labels?: string[] | null;
             /** Media Item Ids */
             media_item_ids: string[];
         };
@@ -53809,6 +53937,15 @@ export interface components {
             start_ms: number;
             /** End Ms */
             end_ms: number;
+            /**
+             * Save To Vault
+             * @default false
+             */
+            save_to_vault: boolean;
+            /** Title */
+            title?: string | null;
+            /** Labels */
+            labels?: string[];
         };
         /** ClipResponse */
         ClipResponse: {
@@ -53828,6 +53965,13 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /**
+             * Save To Vault
+             * @default false
+             */
+            save_to_vault: boolean;
+            /** Saved Media Item Id */
+            saved_media_item_id?: string | null;
             /** Download Url */
             download_url?: string | null;
             /** Error Message */
@@ -53839,6 +53983,20 @@ export interface components {
             part_number: number;
             /** Etag */
             etag: string;
+        };
+        /** CuratorMemberOption */
+        CuratorMemberOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Email */
+            email?: string | null;
         };
         /** DownloadAuthorizationResponse */
         DownloadAuthorizationResponse: {
@@ -54424,6 +54582,10 @@ export interface components {
             rejection_reason?: string | null;
             /** Labels */
             labels?: string[] | null;
+            /** Add Labels */
+            add_labels?: string[] | null;
+            /** Remove Labels */
+            remove_labels?: string[] | null;
         };
         /** SessionMediaPolicyUpdate */
         SessionMediaPolicyUpdate: {
@@ -54519,6 +54681,71 @@ export interface components {
             is_active?: boolean | null;
             /** Media Item Id */
             media_item_id?: string | null;
+        };
+        /**
+         * StandingGrantCreate
+         * @description Assign an ongoing or dated standing role across all operational vaults.
+         */
+        StandingGrantCreate: {
+            /**
+             * Member Id
+             * Format: uuid
+             */
+            member_id: string;
+            /**
+             * Role
+             * @default curator
+             * @enum {string}
+             */
+            role: "viewer" | "contributor" | "curator";
+            /** Starts At */
+            starts_at?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * Can Download Originals
+             * @default true
+             */
+            can_download_originals: boolean;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** StandingGrantResponse */
+        StandingGrantResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Member Id
+             * Format: uuid
+             */
+            member_id: string;
+            /** Member Name */
+            member_name?: string | null;
+            /** Member Email */
+            member_email?: string | null;
+            /** Role */
+            role: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Can Download Originals */
+            can_download_originals: boolean;
+            /** Notes */
+            notes?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** TakedownCreate */
         TakedownCreate: {
@@ -54638,6 +54865,36 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** VaultAssignmentSummaryResponse */
+        VaultAssignmentSummaryResponse: {
+            /**
+             * Has Assignments
+             * @default false
+             */
+            has_assignments: boolean;
+            /**
+             * Assigned Vault Count
+             * @default 0
+             */
+            assigned_vault_count: number;
+            /**
+             * Non Empty Vault Count
+             * @default 0
+             */
+            non_empty_vault_count: number;
+            /**
+             * Pending Review Count
+             * @default 0
+             */
+            pending_review_count: number;
+            /**
+             * Is Standing Curator
+             * @default false
+             */
+            is_standing_curator: boolean;
+            /** Highest Role */
+            highest_role?: string | null;
         };
         /** VaultCreate */
         VaultCreate: {
@@ -54844,6 +55101,8 @@ export interface components {
              * Format: uuid
              */
             vault_id: string;
+            /** Source Media Id */
+            source_media_id?: string | null;
             /** Source Session Id */
             source_session_id?: string | null;
             /** Upload Batch Id */
@@ -54874,6 +55133,8 @@ export interface components {
             rejection_reason: string | null;
             /** Labels */
             labels?: string[];
+            /** Featured Member Ids */
+            featured_member_ids?: string[];
             /**
              * Session Visibility
              * @default selected_members
@@ -55026,6 +55287,39 @@ export interface components {
              * @default 0
              */
             pending_review_count: number;
+            /**
+             * Video Count
+             * @default 0
+             */
+            video_count: number;
+            /**
+             * Photo Count
+             * @default 0
+             */
+            photo_count: number;
+            /**
+             * Shortlisted Count
+             * @default 0
+             */
+            shortlisted_count: number;
+            /**
+             * Approved Count
+             * @default 0
+             */
+            approved_count: number;
+            /**
+             * Social Ready Count
+             * @default 0
+             */
+            social_ready_count: number;
+            /** Session Type */
+            session_type?: string | null;
+            /** Programme Label */
+            programme_label?: string | null;
+            /** Location Area */
+            location_area?: string | null;
+            /** Cohort Id */
+            cohort_id?: string | null;
         };
         /** VaultUpdate */
         VaultUpdate: {
@@ -97175,6 +97469,119 @@ export interface operations {
             };
         };
     };
+    get_my_vault_assignment_summary_media_vaults_my_assignments_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultAssignmentSummaryResponse"];
+                };
+            };
+        };
+    };
+    list_standing_grants_media_vaults_standing_grants_get: {
+        parameters: {
+            query?: {
+                include_revoked?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandingGrantResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_standing_grant_media_vaults_standing_grants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandingGrantCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandingGrantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_standing_grant_media_vaults_standing_grants__grant_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_vaults_media_vaults_get: {
         parameters: {
             query?: {
@@ -98216,6 +98623,9 @@ export interface operations {
                 media_type?: string | null;
                 processing_status?: string;
                 label?: string | null;
+                min_rating?: number | null;
+                ready_for_social?: boolean;
+                sort?: "newest" | "oldest" | "duration_desc" | "duration_asc" | "rating_desc" | "filename";
                 search?: string | null;
                 duplicate_only?: boolean;
                 page?: number;
@@ -98337,6 +98747,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClipResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_members_for_vault_curation_media_vaults__vault_id__member_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                vault_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuratorMemberOption"][];
                 };
             };
             /** @description Validation Error */

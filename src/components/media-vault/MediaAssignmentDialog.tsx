@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { apiGet, apiPatch } from "@/lib/api";
-import type { VaultMedia } from "@/lib/media-vault";
+import { mediaVaultApi, type VaultMedia } from "@/lib/media-vault";
 import { SessionsApi, type Session } from "@/lib/sessions";
 import { toast } from "sonner";
 
-type Member = { id: string; first_name: string; last_name: string; email: string };
+type Member = { id: string; first_name: string; last_name: string; email?: string | null };
 
 export function MediaAssignmentDialog({
-  vaultId, items, onClose, onSaved,
+  vaultId, items, admin = true, onClose, onSaved,
 }: {
-  vaultId: string; items: VaultMedia[]; onClose: () => void; onSaved: () => Promise<void>;
+  vaultId: string; items: VaultMedia[]; admin?: boolean; onClose: () => void; onSaved: () => Promise<void>;
 }) {
   const [search, setSearch] = useState("");
   const [matches, setMatches] = useState<Member[]>([]);
@@ -37,12 +37,15 @@ export function MediaAssignmentDialog({
     if (search.trim().length < 2) { setMatches([]); return; }
     let active = true;
     const timeout = setTimeout(() => {
-      apiGet<Member[]>(`/api/v1/members/?limit=20&search=${encodeURIComponent(search.trim())}`, { auth: true })
+      const lookup = admin
+        ? apiGet<Member[]>(`/api/v1/members/?limit=20&search=${encodeURIComponent(search.trim())}`, { auth: true })
+        : mediaVaultApi.searchVaultMembers(vaultId, search.trim(), 15);
+      lookup
         .then(rows => { if (active) setMatches(rows.slice(0, 10)); })
         .catch(() => { if (active) setMatches([]); });
     }, 250);
     return () => { active = false; clearTimeout(timeout); };
-  }, [search]);
+  }, [search, admin, vaultId]);
   const save = async () => {
     if (!members.length && !(changeSession && sessionId) && !replaceFeatured) return;
     setBusy(true);
@@ -81,7 +84,7 @@ export function MediaAssignmentDialog({
             setMembers(old => old.some(m => m.id === member.id) ? old : [...old,member]);
             setSearch(""); setMatches([]);
           }} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-100">
-            {member.first_name} {member.last_name} · {member.email}
+            {member.first_name} {member.last_name}{member.email ? ` · ${member.email}` : ""}
           </button>)}
         </div>}
         <div className="flex flex-wrap gap-2">

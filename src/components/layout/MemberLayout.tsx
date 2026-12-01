@@ -1,10 +1,11 @@
 "use client";
 
-import { hasAcademyReadiness as isAcademyReadinessComplete } from "@/lib/academy-readiness";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { useApi } from "@/hooks/useApi";
+import { mediaVaultApi, type VaultAssignmentSummary } from "@/lib/media-vault";
 import { MemberProfileContext, type MemberInfo } from "@/lib/member-profile-context";
 import { shouldRefreshMemberProfileOnNavigation } from "@/lib/member-profile-refresh";
+import { getMemberSetupStatus } from "@/lib/setup-status";
 import { supabase } from "@/lib/auth";
 import { listPodsILead } from "@/lib/pods";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/tiers";
 import {
   Activity,
+  ArrowRight,
   Award,
   BookOpen,
   Briefcase,
@@ -25,9 +27,11 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  Film,
   ClipboardCheck,
   CloudUpload,
   CreditCard,
+  FolderOpen,
   GraduationCap,
   HandHeart,
   Home,
@@ -138,6 +142,14 @@ const navSections: NavSection[] = [
     ],
   },
   {
+    title: "Media Curator",
+    icon: Film,
+    items: [
+      { href: "/account/media-vault?view=assignments", label: "Assigned Vaults", icon: FolderOpen },
+      { href: "/account/media-vault?view=volunteer", label: "Curator Library", icon: Film },
+    ],
+  },
+  {
     title: "Pod Lead Tools",
     icon: ClipboardCheck,
     items: [
@@ -203,6 +215,7 @@ export function MemberLayout({ children }: MemberLayoutProps) {
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     "Wallet & Payments": true,
     Community: true,
+    "Media Curator": true,
   });
   const profile = useApi<MemberInfo>("/api/v1/members/me");
   const { data: member, refetch: refreshMember } = profile;
@@ -213,12 +226,18 @@ export function MemberLayout({ children }: MemberLayoutProps) {
   // a navigation entry that promptly disappears would feel worse than a
   // half-second delay before it appears.
   const [leadsAnyPod, setLeadsAnyPod] = useState(false);
+  const [vaultSummary, setVaultSummary] = useState<VaultAssignmentSummary | null>(null);
 
   useEffect(() => {
     setSidebarCollapsed(localStorage.getItem(MEMBER_SIDEBAR_COLLAPSED_KEY) === "true");
     try {
       const saved = localStorage.getItem(MEMBER_NAV_EXPANDED_KEY);
-      if (saved) setExpandedSections(JSON.parse(saved) as Record<string, boolean>);
+      if (saved) {
+        setExpandedSections((current) => ({
+          ...current,
+          ...(JSON.parse(saved) as Record<string, boolean>),
+        }));
+      }
     } catch {
       // Ignore outdated or invalid local preferences.
     }
@@ -248,6 +267,16 @@ export function MemberLayout({ children }: MemberLayoutProps) {
       listPodsILead()
         .then((pods) => setLeadsAnyPod(pods.some((pod) => pod.status === "active")))
         .catch(() => setLeadsAnyPod(false)),
+      mediaVaultApi
+        .myAssignmentSummary()
+        .then((summary) => {
+          if (summary && typeof summary === "object" && "has_assignments" in summary) {
+            setVaultSummary(summary);
+          } else {
+            setVaultSummary(null);
+          }
+        })
+        .catch(() => setVaultSummary(null)),
     ]);
   }, []);
 
@@ -378,41 +407,42 @@ export function MemberLayout({ children }: MemberLayoutProps) {
   const membershipLabel = getMembershipLabel(member);
   const membershipDetail = getMembershipDetail(member);
 
-  // Check profile_photo_media_id (source of truth) for validation, URL is just for display
-  const needsProfileBasics =
-    !member?.profile_photo_media_id || !member?.profile?.gender || !member?.profile?.date_of_birth;
-  const needsProfileCore =
-    needsProfileBasics ||
-    !member?.profile?.country ||
-    !member?.profile?.city ||
-    !member?.profile?.time_zone ||
-    !member?.profile?.swim_level;
-
-  const needsClubReadiness =
-    (wantsClub || clubEntitled) &&
-    (!member?.emergency_contact?.name ||
-      !member?.emergency_contact?.contact_relationship ||
-      !member?.emergency_contact?.phone ||
-      !(
-        member?.availability?.preferred_locations &&
-        member.availability.preferred_locations.length > 0
-      ) ||
-      !(member?.availability?.preferred_times && member.availability.preferred_times.length > 0));
-
-  const needsAcademyReadiness =
-    (wantsAcademy || academyEntitled) && !isAcademyReadinessComplete(member?.membership);
-
-  const needsOnboarding =
-    !member || needsProfileCore || needsClubReadiness || needsAcademyReadiness;
+  const setupStatus = getMemberSetupStatus(member);
+  const needsOnboarding = setupStatus.needsSetup;
+  const hasCuratorAssignments = Boolean(vaultSummary?.has_assignments);
+  const showTopSetupNudge =
+    Boolean(member) &&
+    setupStatus.communityActive &&
+    needsOnboarding &&
+    Boolean(pathname) &&
+    pathname !== "/" &&
+    pathname !== "/account" &&
+    !pathname.startsWith("/account/onboarding");
 
   const visibleSections = navSections
     .map((section) => {
       if (!section.title) {
         return {
           ...section,
-          items: needsOnboarding
+          items: (needsOnboarding
             ? section.items
-            : section.items.filter((item) => item.href !== "/account/onboarding"),
+            : section.items.filter((item) => item.href !== "/account/onboarding")
+          ).map((item) =>
+            item.href === "/account/onboarding" && setupStatus.remainingCount > 0
+              ? { ...item, badge: `${setupStatus.remainingCount} left` }
+              : item
+          ),
+        };
+      }
+      if (section.title === "Media Curator") {
+        return {
+          ...section,
+          items: section.items.map((item) =>
+            item.href === "/account/media-vault?view=assignments" &&
+            (vaultSummary?.pending_review_count ?? 0) > 0
+              ? { ...item, badge: String(vaultSummary!.pending_review_count) }
+              : item
+          ),
         };
       }
       if (section.title === "My Academy") {
@@ -427,6 +457,7 @@ export function MemberLayout({ children }: MemberLayoutProps) {
       }
       return section;
     })
+    .filter((section) => section.title !== "Media Curator" || hasCuratorAssignments)
     .filter((section) => section.title !== "Pod Lead Tools" || (leadsAnyPod && clubActive))
     .filter((section) => section.items.length > 0);
 
@@ -553,6 +584,17 @@ export function MemberLayout({ children }: MemberLayoutProps) {
                           >
                             <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
                             <span className={`flex-1 ${sidebarCollapsed ? "md:hidden" : ""}`}>{item.label}</span>
+                            {item.badge && (
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                  active
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-amber-400 text-slate-950"
+                                } ${sidebarCollapsed ? "md:hidden" : ""}`}
+                              >
+                                {item.badge}
+                              </span>
+                            )}
                             {external && <ExternalLink className={`h-3.5 w-3.5 ${sidebarCollapsed ? "md:hidden" : ""}`} aria-hidden="true" />}
                           </Link>
                         </li>
@@ -688,6 +730,30 @@ export function MemberLayout({ children }: MemberLayoutProps) {
             </Link>
           </div>
         </header>
+
+        {/* Slim persistent setup nudge outside Dashboard & Onboarding (visible on mobile & desktop) */}
+        {showTopSetupNudge && (
+          <div
+            role="region"
+            aria-label="Swim setup reminder"
+            className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 lg:px-8"
+          >
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-950">
+              <p className="font-medium">
+                Finish your swim setup ({setupStatus.remainingCount}{" "}
+                {setupStatus.remainingCount === 1 ? "step" : "steps"} left — emergency contact &amp;
+                profile) before your first swim.
+              </p>
+              <Link
+                href={setupStatus.nextStepHref}
+                className="inline-flex items-center gap-1 rounded-full bg-amber-900 px-3 py-1 text-xs font-semibold text-white transition hover:bg-amber-800"
+              >
+                Finish setup
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Page Content */}
         <main className="mx-auto w-full max-w-6xl px-4 py-8 lg:px-8">

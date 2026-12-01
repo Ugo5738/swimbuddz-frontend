@@ -4,9 +4,16 @@ import { LoadingCard } from "@/components/ui/LoadingCard";
 import { LoadingPage } from "@/components/ui/LoadingSpinner";
 import { apiGet } from "@/lib/api";
 import { useOptionalMemberProfile } from "@/lib/member-profile-context";
+import {
+  markCommunityActivatedWelcome,
+  saveMembershipReturnPath,
+  takeMembershipReturnPath,
+} from "@/lib/paymentCache";
+import { safeReturnPath } from "@/lib/returnPath";
 import { isTierPaid } from "@/lib/tiers";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { AcademySection } from "./_billing/AcademySection";
 import { FinancialOverview } from "./_billing/FinancialOverviewCard";
@@ -118,25 +125,36 @@ export default function BillingPage() {
       onPaymentVerified: reloadAll,
     });
 
+  const returnedPaymentHandled = useRef<string | null>(null);
+
   // Keep the blocked destination across the external Paystack round-trip.
   useEffect(() => {
-    if (returnToParam?.startsWith("/") && !returnToParam.startsWith("//")) {
-      sessionStorage.setItem("swimbuddz:membership-return-to", returnToParam);
-    } else if (!providerReference) {
-      // A normal visit to Billing starts a fresh payment journey; do not let
-      // an abandoned, older access flow redirect a later unrelated payment.
-      sessionStorage.removeItem("swimbuddz:membership-return-to");
+    if (safeReturnPath(returnToParam) || !providerReference) {
+      saveMembershipReturnPath(returnToParam);
     }
   }, [providerReference, returnToParam]);
 
   useEffect(() => {
-    if (returnedPayment?.status !== "paid" || !returnedPayment.entitlement_applied_at) return;
-    const stored = sessionStorage.getItem("swimbuddz:membership-return-to");
-    if (!stored?.startsWith("/") || stored.startsWith("//")) return;
-    sessionStorage.removeItem("swimbuddz:membership-return-to");
-    const timeout = window.setTimeout(() => router.replace(stored), 1200);
-    return () => window.clearTimeout(timeout);
-  }, [returnedPayment, router]);
+    if (
+      !isPaystackReturn ||
+      returnedPayment?.reference !== providerReference ||
+      returnedPayment?.status !== "paid" ||
+      !returnedPayment.entitlement_applied_at ||
+      returnedPaymentHandled.current === providerReference
+    ) return;
+
+    const purpose = (returnedPayment.purpose || returnedPayment.payment_metadata?.purpose)?.toLowerCase();
+    const destination = takeMembershipReturnPath() ?? (purpose === "community" ? "/account" : null);
+    returnedPaymentHandled.current = providerReference;
+    if (destination) {
+      if (purpose === "community") {
+        markCommunityActivatedWelcome();
+        toast.success("Welcome to SwimBuddz! Your Community membership is active.");
+      }
+      refetchShellMember?.();
+      router.replace(destination);
+    }
+  }, [isPaystackReturn, providerReference, refetchShellMember, returnedPayment, router]);
 
   // Load open cohorts for Academy section
   useEffect(() => {

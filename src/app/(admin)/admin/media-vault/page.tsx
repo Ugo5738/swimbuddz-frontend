@@ -1,14 +1,20 @@
 "use client";
 
 import { VaultLibrary } from "@/components/media-vault/VaultLibrary";
-import { BulkVaultAccessPanel } from "@/components/media-vault/BulkVaultAccessPanel";
+import {
+  BulkVaultAccessPanel,
+  StandingCuratorsPanel,
+} from "@/components/media-vault/BulkVaultAccessPanel";
 import { FilterTabs } from "@/components/ui/FilterTabs";
 
 import { useApi } from "@/hooks/useApi";
 import {
   DEFAULT_MEDIA_VAULT_CHECKLIST,
   formatBytes,
+  formatVaultCaptureDate,
+  formatVaultFileBreakdown,
   mediaVaultApi,
+  vaultProgrammeBadgeClass,
   type VaultList,
 } from "@/lib/media-vault";
 import { SessionsApi, type Session } from "@/lib/sessions";
@@ -200,6 +206,7 @@ export default function AdminMediaVaultPage() {
       <FilterTabs options={[{ value: "all", label: "All media" }, { value: "vaults", label: "Media vaults" }]} value={view} onChange={setView} />
       {view === "all" ? <VaultLibrary vaults={data?.items ?? []} admin /> : (
       <div className="space-y-5">
+        <StandingCuratorsPanel />
         <BulkVaultAccessPanel vaults={data?.items ?? []} />
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-6 py-4">
@@ -217,38 +224,64 @@ export default function AdminMediaVaultPage() {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {data.items.map((vault) => (
-              <Link
-                key={vault.id}
-                href={`/admin/media-vault/${vault.id}`}
-                className="flex items-center gap-4 px-6 py-5 transition hover:bg-slate-50"
-              >
-                <div className="hidden rounded-xl bg-cyan-50 p-3 sm:block">
-                  <CalendarDays className="h-5 w-5 text-cyan-700" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate font-semibold text-slate-900">{vault.title}</h3>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-600">
-                      {vault.status}
-                    </span>
+            {data.items.map((vault) => {
+              const programme =
+                vault.programme_label ||
+                (vault.event_id ? "Event" : vault.session_id ? "Session" : "Standalone");
+              const location = vault.location_area || vault.location_name;
+              const dateText = formatVaultCaptureDate(
+                vault.capture_date,
+                vault.starts_at,
+                vault.timezone
+              );
+              return (
+                <Link
+                  key={vault.id}
+                  href={`/admin/media-vault/${vault.id}`}
+                  className="flex items-center gap-4 px-6 py-5 transition hover:bg-slate-50"
+                >
+                  <div className="hidden rounded-xl bg-cyan-50 p-3 sm:block">
+                    <CalendarDays className="h-5 w-5 text-cyan-700" />
                   </div>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {new Date(`${vault.capture_date}T12:00:00`).toLocaleDateString("en-NG", {
-                      dateStyle: "medium",
-                    })}
-                    {" · "}
-                    {vault.item_count} files · {formatBytes(vault.used_bytes)}
-                  </p>
-                </div>
-                {vault.pending_review_count > 0 && (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                    {vault.pending_review_count} to review
-                  </span>
-                )}
-                <ChevronRight className="h-5 w-5 text-slate-400" />
-              </Link>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate font-semibold text-slate-900">{vault.title}</h3>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${vaultProgrammeBadgeClass(programme)}`}
+                      >
+                        {programme}
+                      </span>
+                      {location && (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          {location}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-600">
+                        {vault.status}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {dateText || vault.capture_date}
+                      {" · "}
+                      {formatVaultFileBreakdown(vault)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(vault.social_ready_count ?? 0) > 0 && (
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                        {vault.social_ready_count} social ready
+                      </span>
+                    )}
+                    {vault.pending_review_count > 0 && (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                        {vault.pending_review_count} to review
+                      </span>
+                    )}
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-slate-400" />
+                </Link>
+              );
+            })}
           </div>
         )}
       </div>

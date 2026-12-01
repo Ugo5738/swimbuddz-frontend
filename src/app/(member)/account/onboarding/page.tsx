@@ -1,5 +1,6 @@
 "use client";
 
+import { detectDefaultTimeZone } from "@/components/forms/TimezoneCombobox";
 import { hasAcademyReadiness as isAcademyReadinessComplete } from "@/lib/academy-readiness";
 import { CommunitySignalsStep } from "@/components/onboarding/CommunitySignalsStep";
 import {
@@ -186,7 +187,7 @@ export default function DashboardOnboardingPage() {
       dateOfBirth: formatDateForInput(profile?.date_of_birth),
       profilePhotoUrl: member.profile_photo_url || "",
       profilePhotoMediaId: member.profile_photo_media_id || "",
-      timeZone: profile?.time_zone || "",
+      timeZone: profile?.time_zone || detectDefaultTimeZone(),
     });
     setClubForm({
       emergencyContactName: emergency?.name || "",
@@ -567,6 +568,7 @@ export default function DashboardOnboardingPage() {
             setCoreForm={setCoreForm}
             saving={saving}
             setSaving={setSaving}
+            timeZoneAutoDetected={!member.profile?.time_zone && Boolean(coreForm.timeZone)}
           />
         ) : null}
 

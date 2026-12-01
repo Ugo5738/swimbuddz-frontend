@@ -37,6 +37,45 @@ export type MediaVault = {
   effective_role: VaultRole | null;
   item_count: number;
   pending_review_count: number;
+  video_count?: number;
+  photo_count?: number;
+  shortlisted_count?: number;
+  approved_count?: number;
+  social_ready_count?: number;
+  session_type?: string | null;
+  programme_label?: string | null;
+  location_area?: string | null;
+  cohort_id?: string | null;
+};
+
+export type VaultAssignmentSummary = {
+  has_assignments: boolean;
+  assigned_vault_count: number;
+  non_empty_vault_count: number;
+  pending_review_count: number;
+  is_standing_curator: boolean;
+  highest_role: VaultRole | null;
+};
+
+export type StandingGrant = {
+  id: string;
+  member_id: string;
+  member_name?: string | null;
+  member_email?: string | null;
+  role: "viewer" | "contributor" | "curator";
+  starts_at: string;
+  expires_at: string | null;
+  can_download_originals: boolean;
+  notes: string | null;
+  revoked_at: string | null;
+  created_at: string;
+};
+
+export type CuratorMemberOption = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email?: string | null;
 };
 
 export type GuestVault = {
@@ -55,6 +94,7 @@ export type GuestVault = {
 export type VaultMedia = {
   id: string;
   vault_id: string;
+  source_media_id?: string | null;
   source_session_id?: string | null;
   upload_batch_id: string | null;
   media_type: "IMAGE" | "VIDEO";
@@ -78,6 +118,7 @@ export type VaultMedia = {
   thumbnail_url: string | null;
   preview_status: "pending" | "processing" | "thumbnail_ready" | "ready" | "failed" | "unavailable";
   labels: string[];
+  featured_member_ids?: string[];
   session_visibility?: "private" | "selected_members" | "session_participants" | "community";
   allow_member_clips?: boolean;
   allow_member_downloads?: boolean;
@@ -228,8 +269,131 @@ export const formatBytes = (bytes: number) => {
   return `${(bytes / 1024 ** index).toFixed(index > 2 ? 2 : 1)} ${units[index]}`;
 };
 
+export function vaultProgrammeBadgeClass(programme?: string | null): string {
+  switch ((programme || "").toLowerCase()) {
+    case "academy":
+      return "bg-indigo-100 text-indigo-800 border-indigo-200";
+    case "club":
+      return "bg-emerald-100 text-emerald-800 border-emerald-200";
+    case "community":
+      return "bg-cyan-100 text-cyan-800 border-cyan-200";
+    case "event":
+      return "bg-purple-100 text-purple-800 border-purple-200";
+    default:
+      return "bg-slate-100 text-slate-700 border-slate-200";
+  }
+}
+
+export function formatVaultCaptureDate(
+  captureDate?: string | null,
+  startsAt?: string | null,
+  timeZone?: string | null
+): string {
+  if (!captureDate && !startsAt) return "";
+  try {
+    if (startsAt) {
+      const start = new Date(startsAt);
+      if (!Number.isNaN(start.getTime())) {
+        const tz = timeZone || undefined;
+        const datePart = new Intl.DateTimeFormat("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: tz,
+        }).format(start);
+        const timePart = new Intl.DateTimeFormat("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: tz,
+        }).format(start);
+        return `${datePart} · ${timePart}`;
+      }
+    }
+    if (captureDate) {
+      const parsed = new Date(`${captureDate}T12:00:00Z`);
+      if (!Number.isNaN(parsed.getTime())) {
+        return new Intl.DateTimeFormat("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(parsed);
+      }
+      return captureDate;
+    }
+  } catch {
+    return captureDate || "";
+  }
+  return captureDate || "";
+}
+
+export function formatVaultFileBreakdown(
+  vault: Pick<MediaVault, "item_count" | "video_count" | "photo_count" | "used_bytes">
+): string {
+  const total = vault.item_count ?? 0;
+  if (total === 0) return "Empty vault";
+  const videos = vault.video_count ?? 0;
+  const photos = vault.photo_count ?? 0;
+  const parts: string[] = [];
+  if (videos > 0) parts.push(`${videos} video${videos === 1 ? "" : "s"}`);
+  if (photos > 0) parts.push(`${photos} photo${photos === 1 ? "" : "s"}`);
+  if (parts.length === 0) {
+    parts.push(`${total} file${total === 1 ? "" : "s"}`);
+  }
+  if (vault.used_bytes > 0) {
+    parts.push(formatBytes(vault.used_bytes));
+  }
+  return parts.join(" · ");
+}
+
+export const CURATOR_PRESET_TAGS = [
+  "Reel",
+  "Social Ready",
+  "Before & After",
+  "Clip",
+  "Freestyle",
+  "Backstroke",
+  "Breaststroke",
+  "Butterfly",
+  "Drills",
+  "Coaching",
+  "Water confidence",
+  "Progress",
+  "Member stories",
+  "Academy",
+  "Club",
+  "Community",
+  "Event",
+];
+
 export const mediaVaultApi = {
   list: () => apiGet<VaultList>("/api/v1/media/vaults", { auth: true }),
+  myAssignmentSummary: () =>
+    apiGet<VaultAssignmentSummary>("/api/v1/media/vaults/my-assignments/summary", {
+      auth: true,
+    }),
+  listStandingGrants: (includeRevoked = false) =>
+    apiGet<StandingGrant[]>(
+      `/api/v1/media/vaults/standing-grants${includeRevoked ? "?include_revoked=true" : ""}`,
+      { auth: true }
+    ),
+  createStandingGrant: (body: {
+    member_id: string;
+    role: "viewer" | "contributor" | "curator";
+    starts_at?: string | null;
+    expires_at?: string | null;
+    can_download_originals?: boolean;
+    notes?: string | null;
+  }) => apiPost<StandingGrant>("/api/v1/media/vaults/standing-grants", body, { auth: true }),
+  revokeStandingGrant: (grantId: string) =>
+    apiDelete<void>(`/api/v1/media/vaults/standing-grants/${grantId}`, { auth: true }),
+  searchVaultMembers: (vaultId: string, query: string, limit = 15) =>
+    apiGet<CuratorMemberOption[]>(
+      `/api/v1/media/vaults/${vaultId}/member-search?q=${encodeURIComponent(query)}&limit=${limit}`,
+      { auth: true }
+    ),
   library: (query: URLSearchParams) =>
     apiGet<VaultMediaList>(`/api/v1/media/vaults/library?${query.toString()}`, { auth: true }),
   tags: () => apiGet<string[]>("/api/v1/media/vaults/tags", { auth: true }),

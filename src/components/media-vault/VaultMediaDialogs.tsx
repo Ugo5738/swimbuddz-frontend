@@ -1,5 +1,9 @@
 import { AlertTriangle, Loader2, type LucideIcon } from "lucide-react";
 
+import { CURATOR_PRESET_TAGS } from "@/lib/media-vault";
+
+export type LabelEditMode = "add" | "remove" | "replace";
+
 export function VaultMediaLabels({ labels }: { labels: string[] }) {
   if (!labels.length) return null;
   return (
@@ -65,7 +69,148 @@ export function VaultStatus({ value }: { value: string }) {
   );
 }
 
+function parseLabelTokens(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((label) => label.trim())
+    .filter(Boolean);
+}
+
 export function VaultLabelEditor({
+  selectedCount,
+  value,
+  mode = "add",
+  suggestedTags = [],
+  saving,
+  onChange,
+  onModeChange,
+  onCancel,
+  onSave,
+}: {
+  selectedCount: number;
+  value: string;
+  mode?: LabelEditMode;
+  suggestedTags?: string[];
+  saving: boolean;
+  onChange: (value: string) => void;
+  onModeChange?: (mode: LabelEditMode) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const tokens = parseLabelTokens(value);
+  const lowerSet = new Set(tokens.map((t) => t.toLowerCase()));
+  const allSuggestions = Array.from(
+    new Set([...CURATOR_PRESET_TAGS, ...suggestedTags]),
+  );
+
+  const toggleSuggestion = (tag: string) => {
+    const key = tag.toLowerCase();
+    if (lowerSet.has(key)) {
+      const next = tokens.filter((t) => t.toLowerCase() !== key);
+      onChange(next.join(", "));
+    } else {
+      onChange([...tokens, tag].join(", "));
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-900">
+          Tags for {selectedCount} selected file{selectedCount === 1 ? "" : "s"}
+        </p>
+        {onModeChange && (
+          <div className="inline-flex rounded-lg border border-cyan-200 bg-white p-0.5 text-xs">
+            {(
+              [
+                { id: "add", label: "Add tags" },
+                { id: "remove", label: "Remove tags" },
+                { id: "replace", label: "Replace all" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={mode === opt.id}
+                onClick={() => onModeChange(opt.id)}
+                className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                  mode === opt.id
+                    ? "bg-cyan-700 text-white"
+                    : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Clickable preset & existing tags */}
+      <div className="flex flex-wrap gap-1.5">
+        {allSuggestions.slice(0, 24).map((tag) => {
+          const active = lowerSet.has(tag.toLowerCase());
+          return (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => toggleSuggestion(tag)}
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? "border-cyan-700 bg-cyan-700 text-white"
+                  : "border-cyan-200 bg-white text-slate-700 hover:border-cyan-400"
+              }`}
+            >
+              {active ? `✓ ${tag}` : `+ ${tag}`}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">
+          Custom or comma-separated tags
+          <input
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="e.g. Reel, Social Ready, Freestyle, Coaching"
+            className="mt-1.5 w-full rounded-xl border border-cyan-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+          />
+          <span className="mt-1 block text-xs font-normal text-slate-600">
+            {mode === "add"
+              ? "Adds these tags without removing existing tags on the selected files."
+              : mode === "remove"
+                ? "Removes only these tags from the selected files."
+                : "Replaces all tags on every selected file."}
+          </span>
+        </label>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={saving}
+            className="rounded-xl bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-50"
+          >
+            {mode === "add"
+              ? "Add tags"
+              : mode === "remove"
+                ? "Remove tags"
+                : "Replace tags"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function VaultNotesEditor({
   selectedCount,
   value,
   saving,
@@ -81,18 +226,20 @@ export function VaultLabelEditor({
   onSave: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-4">
+    <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">
-          Labels for {selectedCount} selected file{selectedCount === 1 ? "" : "s"}
-          <input
+          Curator / social handoff notes for {selectedCount} selected file
+          {selectedCount === 1 ? "" : "s"}
+          <textarea
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            placeholder="e.g. freestyle, coaching, member story, Instagram"
-            className="mt-2 w-full rounded-xl border border-cyan-200 bg-white px-3 py-2 outline-none focus:border-cyan-500"
+            rows={2}
+            placeholder="e.g. Best clip for Friday Reel — crop vertical 0:08–0:22; great reaction at finish"
+            className="mt-2 w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
           />
           <span className="mt-1 block text-xs font-normal text-slate-500">
-            Separate labels with commas. Saving replaces the labels on every selected file.
+            Notes stay private inside the vault for curators, admins, and the social media team.
           </span>
         </label>
         <div className="flex gap-2">
@@ -107,9 +254,9 @@ export function VaultLabelEditor({
             type="button"
             onClick={onSave}
             disabled={saving}
-            className="rounded-xl bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
           >
-            Save labels
+            Save notes
           </button>
         </div>
       </div>
