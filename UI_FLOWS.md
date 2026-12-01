@@ -854,9 +854,11 @@ The owner-approved operator reconciliation converts the purchased product famili
 
 ### Sales Copilot Harness & Draft-and-Approve Inbox (29 November 2026 — ADR-027)
 
-- **Admin Sales Copilot Workspace (`/admin/sales-agent`):** Four-tab operational harness for Tenant #1 (SwimBuddz) and future detached tenants:
-  1. **Copilot Inbox:** Built-in DM Simulator for immediate testing before Meta App Review, Pending/All/Approved/Rejected draft queue, full thread viewer, structured prospect facts, deterministic policy-gate warning badges (`ADR-002`/`003`/`005`/`007`/`010`), Langfuse trace link, editable reply box with optional 1-line edit rationale, 1-click **Approve & Send**, **Edit & Send**, **Reject**, **Reject & Pause AI (2h)**, and **Promote to Golden Eval Suite**.
-  2. **Autonomy Mode Dial:** Defaults to `Copilot (Approve All)` with an explicit toggle to `Selective Auto-Send` once drafts meet owner quality standards (flagged/risky turns always remain human-gated).
-  3. **Skills (`SKILL.md`):** Versioned modular playbook editor (`brand_voice`, `qualification`, `academy_sales`, `club_sales`, `pricing_objection`, `escalation_and_safety`) with explicit draft save & promote controls.
-  4. **Eval Suite & Channels/Integrations:** Offline golden eval runner, Instagram channel linker, active Brevo Email alert recipients, dormant Telegram Bot Chat ID, and self-hosted n8n webhook URL configuration.
+- **Admin Sales Copilot Workspace (`/admin/sales-agent`):** Multi-brand operational harness with header **Tenant Switcher** (`X-Sales-Agent-Tenant-Id`) + **`+ New Brand`** onboarding modal and six tabs:
+  1. **Copilot Inbox:** Built-in DM Simulator, Pending/All/Approved/Rejected draft queue showing prospect Name + `@handle` + inbound DM preview + timestamps, full thread viewer with human-takeover banner & **Resume AI Now** button, deterministic policy-gate warning badges, Langfuse trace ID, editable reply box, **Approve & Send**, **Edit & Send**, **Reject**, **Reject & Pause AI (2h)**, and **Promote to Golden Eval Suite** (feeding dynamic few-shot learning).
+  2. **Knowledge Base:** Per-tenant Markdown/FAQ document editor, SSRF-checked website URL crawler/importer, and live `search_knowledge_base` retrieval tester.
+  3. **Tools & MCP:** Displays every active tool bound to the brand (`builtin`, `swimbuddz_http`, `mcp`) and lets operators connect/sync external Streamable-HTTP MCP servers (Shopify, Cal.com, self-hosted n8n MCP triggers, or FastMCP).
+  4. **Skills (`SKILL.md`):** Versioned modular playbook editor with explicit draft save & promote controls.
+  5. **Eval Suite:** Offline golden eval runner verifying deterministic policy gates before promoting changes.
+  6. **Channels, Guardrails & n8n:** Brand summary, currency/timezone, custom forbidden policy regexes, Instagram channel linker, Brevo email alerts, dormant Telegram Chat ID, and self-hosted n8n webhook URL.
 - Academy drafts use published, enrollable cohort details from the tenant gateway. Check the quote against the matching intake. Drafts with a price missing from the current matching cohort carry a policy flag. Community Membership and the post-graduation Club bridge follow the cohort’s effective policy. Approve or edit Instagram replies as plain text. Verify new traces in the Langfuse project’s Observations view.
