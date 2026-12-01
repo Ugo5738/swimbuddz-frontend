@@ -2,11 +2,15 @@
 
 import {
   salesAgentApi,
+  setActiveSalesTenantId,
   type ChannelAccount,
   type ConversationDetail,
   type DraftReply,
   type EvalCase,
   type EvalRun,
+  type KnowledgeDoc,
+  type McpServer,
+  type ResolvedTool,
   type SalesTenant,
   type Skill,
 } from "@/lib/salesAgent";
@@ -15,10 +19,13 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
+  Database,
   FlaskConical,
   Mail,
   MessageSquare,
   Play,
+  Plug,
+  Plus,
   RefreshCw,
   Send,
   Settings,
@@ -28,8 +35,11 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { KnowledgeBaseTab } from "./KnowledgeBaseTab";
+import { NewBrandModal } from "./NewBrandModal";
+import { ToolsAndMcpTab } from "./ToolsAndMcpTab";
 
-type TabId = "inbox" | "skills" | "evals" | "settings";
+type TabId = "inbox" | "knowledge" | "tools" | "skills" | "evals" | "settings";
 
 export default function AdminSalesAgentPage() {
   return (
@@ -44,7 +54,9 @@ function AdminSalesAgentContent() {
   const initialDraftId = searchParams.get("draft");
 
   const [tab, setTab] = useState<TabId>("inbox");
+  const [tenants, setTenants] = useState<SalesTenant[]>([]);
   const [tenant, setTenant] = useState<SalesTenant | null>(null);
+  const [newBrandOpen, setNewBrandOpen] = useState(false);
   const [drafts, setDrafts] = useState<DraftReply[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [selectedDraftId, setSelectedDraftId] = useState<string | null>(initialDraftId);
@@ -52,6 +64,10 @@ function AdminSalesAgentContent() {
   const [editedText, setEditedText] = useState<string>("");
   const [editReason, setEditReason] = useState<string>("");
   const [promoteToEval, setPromoteToEval] = useState<boolean>(false);
+
+  const [knowledgeDocs, setKnowledgeDocs] = useState<KnowledgeDoc[]>([]);
+  const [resolvedTools, setResolvedTools] = useState<ResolvedTool[]>([]);
+  const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
 
   const [skills, setSkills] = useState<Skill[]>([]);
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
@@ -69,6 +85,10 @@ function AdminSalesAgentContent() {
   const [simBusy, setSimBusy] = useState(false);
 
   // Settings form state
+  const [brandSummaryText, setBrandSummaryText] = useState("");
+  const [currencyText, setCurrencyText] = useState("NGN");
+  const [timezoneText, setTimezoneText] = useState("Africa/Lagos");
+  const [customForbiddenText, setCustomForbiddenText] = useState("");
   const [alertEmailsText, setAlertEmailsText] = useState("");
   const [n8nWebhookUrl, setN8nWebhookUrl] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
@@ -93,20 +113,35 @@ function AdminSalesAgentContent() {
     [skills, selectedSkillId]
   );
 
+  const syncTenantForm = (t: SalesTenant) => {
+    setTenant(t);
+    setBrandSummaryText(t.brand_summary || "");
+    setCurrencyText(t.currency || "NGN");
+    setTimezoneText(t.timezone || "Africa/Lagos");
+    const forbidden = Array.isArray(t.policy_config_json?.custom_forbidden_patterns)
+      ? (t.policy_config_json.custom_forbidden_patterns as string[])
+      : [];
+    setCustomForbiddenText(forbidden.join("\n"));
+    setAlertEmailsText((t.alert_emails_json || []).join(", "));
+    setN8nWebhookUrl(t.n8n_webhook_url || "");
+    setTelegramChatId(t.telegram_chat_id || "");
+  };
+
   const loadCore = useCallback(async () => {
     setLoading(true);
     try {
-      const [t, d] = await Promise.all([
+      const [allTenants, t, d] = await Promise.all([
+        salesAgentApi.listTenants(),
         salesAgentApi.getTenant(),
         salesAgentApi.listDrafts(statusFilter),
       ]);
-      setTenant(t);
-      setAlertEmailsText((t.alert_emails_json || []).join(", "));
-      setN8nWebhookUrl(t.n8n_webhook_url || "");
-      setTelegramChatId(t.telegram_chat_id || "");
+      setTenants(allTenants);
+      syncTenantForm(t);
       setDrafts(d);
       if (d.length > 0 && (!selectedDraftId || !d.some((x) => x.id === selectedDraftId))) {
         setSelectedDraftId(initialDraftId && d.some((x) => x.id === initialDraftId) ? initialDraftId : d[0].id);
+      } else if (d.length === 0) {
+        setSelectedDraftId(null);
       }
     } catch (err) {
       setFeedback({
@@ -140,7 +175,17 @@ function AdminSalesAgentContent() {
   const loadSecondaryTab = useCallback(async (nextTab: TabId) => {
     setTab(nextTab);
     try {
-      if (nextTab === "skills") {
+      if (nextTab === "knowledge") {
+        const docs = await salesAgentApi.listKnowledge();
+        setKnowledgeDocs(docs);
+      } else if (nextTab === "tools") {
+        const [tools, srvs] = await Promise.all([
+          salesAgentApi.listResolvedTools(),
+          salesAgentApi.listMcpServers(),
+        ]);
+        setResolvedTools(tools);
+        setMcpServers(srvs);
+      } else if (nextTab === "skills") {
         const list = await salesAgentApi.listSkills();
         setSkills(list);
         if (list.length > 0) {
@@ -166,6 +211,17 @@ function AdminSalesAgentContent() {
       });
     }
   }, []);
+
+  const handleSwitchTenant = async (nextTenantId: string) => {
+    setActiveSalesTenantId(nextTenantId);
+    setSelectedDraftId(null);
+    setConversation(null);
+    setFeedback(null);
+    await loadCore();
+    if (tab !== "inbox") {
+      await loadSecondaryTab(tab);
+    }
+  };
 
   const handleToggleAutonomy = async (mode: "copilot" | "selective_auto") => {
     if (!tenant) return;
@@ -331,13 +387,24 @@ function AdminSalesAgentContent() {
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
+      const customForbidden = customForbiddenText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
       const updated = await salesAgentApi.updateTenant({
+        brand_summary: brandSummaryText.trim() || null,
+        currency: currencyText.trim().toUpperCase() || "NGN",
+        timezone: timezoneText.trim() || "Africa/Lagos",
+        policy_config_json: {
+          ...(tenant.policy_config_json || {}),
+          custom_forbidden_patterns: customForbidden,
+        },
         alert_emails_json: emails,
         n8n_webhook_url: n8nWebhookUrl.trim() || null,
         telegram_chat_id: telegramChatId.trim() || null,
       });
-      setTenant(updated);
-      setFeedback({ kind: "ok", text: "Saved tenant alert & n8n integration settings." });
+      syncTenantForm(updated);
+      setFeedback({ kind: "ok", text: "Saved brand identity, guardrails, and integration settings." });
     } catch (err) {
       setFeedback({ kind: "err", text: err instanceof Error ? err.message : "Save failed." });
     } finally {
@@ -375,16 +442,33 @@ function AdminSalesAgentContent() {
       {/* Header & Autonomy Dial */}
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Bot className="h-5 w-5 text-cyan-600" />
             <h1 className="text-xl font-bold text-slate-900">
               Sales Copilot Harness
             </h1>
-            {tenant && (
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                Tenant: {tenant.name} ({tenant.slug})
-              </span>
+            {tenants.length > 0 && tenant && (
+              <select
+                value={tenant.id}
+                onChange={(e) => void handleSwitchTenant(e.target.value)}
+                aria-label="Active Brand Tenant"
+                className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800"
+              >
+                {tenants.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.slug} · {t.currency})
+                  </option>
+                ))}
+              </select>
             )}
+            <button
+              type="button"
+              onClick={() => setNewBrandOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Brand
+            </button>
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Review, edit, and approve AI sales drafts before they hit Instagram DMs. Every edit builds your golden eval dataset.
@@ -485,9 +569,11 @@ function AdminSalesAgentContent() {
         {(
           [
             { id: "inbox", label: "Copilot Inbox", icon: MessageSquare },
+            { id: "knowledge", label: "Knowledge Base", icon: Database },
+            { id: "tools", label: "Tools & MCP", icon: Plug },
             { id: "skills", label: "Skills (SKILL.md)", icon: BookOpen },
             { id: "evals", label: "Eval Suite", icon: FlaskConical },
-            { id: "settings", label: "Channels, n8n & Alerts", icon: Settings },
+            { id: "settings", label: "Channels, Guardrails & n8n", icon: Settings },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -863,6 +949,35 @@ function AdminSalesAgentContent() {
         </div>
       )}
 
+      {/* TAB: KNOWLEDGE BASE (LAYER 1) */}
+      {tab === "knowledge" && (
+        <KnowledgeBaseTab
+          docs={knowledgeDocs}
+          onRefresh={async () => {
+            const docs = await salesAgentApi.listKnowledge();
+            setKnowledgeDocs(docs);
+          }}
+          onFeedback={setFeedback}
+        />
+      )}
+
+      {/* TAB: TOOLS & UNIVERSAL MCP SERVERS (LAYER 2) */}
+      {tab === "tools" && (
+        <ToolsAndMcpTab
+          tools={resolvedTools}
+          mcpServers={mcpServers}
+          onRefresh={async () => {
+            const [tools, srvs] = await Promise.all([
+              salesAgentApi.listResolvedTools(),
+              salesAgentApi.listMcpServers(),
+            ]);
+            setResolvedTools(tools);
+            setMcpServers(srvs);
+          }}
+          onFeedback={setFeedback}
+        />
+      )}
+
       {/* TAB 2: VERSIONED SKILLS */}
       {tab === "skills" && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -1006,8 +1121,49 @@ function AdminSalesAgentContent() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="text-base font-bold text-slate-900">
-              Alerts &amp; Self-Hosted n8n Webhook
+              Brand Identity, Guardrails &amp; n8n Webhook
             </h2>
+            <div>
+              <label className="block text-xs font-medium text-slate-700">
+                Brand Summary (system identity for {tenant.name})
+              </label>
+              <textarea
+                rows={2}
+                value={brandSummaryText}
+                onChange={(e) => setBrandSummaryText(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Currency</label>
+                <input
+                  value={currencyText}
+                  onChange={(e) => setCurrencyText(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Timezone</label>
+                <input
+                  value={timezoneText}
+                  onChange={(e) => setTimezoneText(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700">
+                Custom Forbidden Phrases / Regexes (one per line — triggers Policy Gate)
+              </label>
+              <textarea
+                rows={2}
+                value={customForbiddenText}
+                onChange={(e) => setCustomForbiddenText(e.target.value)}
+                placeholder="e.g. guaranteed cure"
+                className="mt-1 w-full rounded-lg border border-slate-300 p-2 font-mono text-xs"
+              />
+            </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">
                 Alert Emails (comma-separated — Brevo HTTPS active)
@@ -1119,6 +1275,19 @@ function AdminSalesAgentContent() {
           </div>
         </div>
       )}
+
+      <NewBrandModal
+        open={newBrandOpen}
+        onClose={() => setNewBrandOpen(false)}
+        onCreated={async (created) => {
+          setFeedback({
+            kind: "ok",
+            text: `Onboarded "${created.name}" (${created.slug}) — switched workspace! Add Knowledge docs or MCP servers next.`,
+          });
+          await handleSwitchTenant(created.id);
+        }}
+        onFeedback={setFeedback}
+      />
     </div>
   );
 }
