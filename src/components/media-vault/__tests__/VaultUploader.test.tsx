@@ -64,10 +64,23 @@ describe("Vault uploader mobile UX", () => {
     expect(start).toBeEnabled();
   });
 
-  it("explains the curator window separately from admin access", () => {
-    render(<VaultUploader vault={vault} scope={{ kind: "member", vaultId: vault.id }} />);
+  it("explains anytime curator edit uploads separately from the contributor window", () => {
+    const { rerender } = render(
+      <VaultUploader vault={vault} scope={{ kind: "member", vaultId: vault.id }} />
+    );
     expect(screen.getByText(/curator upload access/i)).toBeInTheDocument();
-    expect(screen.getByText(/Admin access working after this time/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Curators can upload edited clips or session footage anytime/i)
+    ).toBeInTheDocument();
+
+    rerender(
+      <VaultUploader
+        vault={{ ...vault, effective_role: "contributor" }}
+        scope={{ kind: "member", vaultId: vault.id }}
+      />
+    );
+    expect(screen.getByText(/contributor upload access/i)).toBeInTheDocument();
+    expect(screen.getByText(/Contributors can upload until/i)).toBeInTheDocument();
   });
 
   it("shows measured upload speed and an ETA", () => {

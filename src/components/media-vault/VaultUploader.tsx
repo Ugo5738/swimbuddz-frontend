@@ -434,11 +434,15 @@ export function VaultUploader({ vault, scope, associatedSessionId, onUploadingCh
           <span className="font-semibold capitalize">{vault.effective_role ?? "Member"} upload access.</span>{" "}
           {vault.effective_role === "admin" ? (
             <>Admins can upload outside the contributor window.</>
+          ) : vault.effective_role === "curator" ? (
+            <>
+              Curators can upload edited clips or session footage anytime, even after the
+              contributor window closes.
+            </>
           ) : (
             <>
-              Curators and contributors can upload until{" "}
-              <strong>{new Date(vault.upload_closes_at).toLocaleString("en-NG")}</strong>. Admin access
-              working after this time does not mean the curator window is still open.
+              Contributors can upload until{" "}
+              <strong>{new Date(vault.upload_closes_at).toLocaleString("en-NG")}</strong>.
             </>
           )}
         </div>

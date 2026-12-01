@@ -126,6 +126,8 @@ Complete reference for all routes in the SwimBuddz Next.js application.
 | --------------------- | ---------------------------------------------- | ----------------------------------------- |
 | `/account/onboarding` | `src/app/(member)/account/onboarding/page.tsx` | Member onboarding flow after registration |
 
+After confirmed Community activation, `/account` is the default checkout return (with welcome toast/banner unless an explicit `returnTo` was saved); pending bank transfers remain on `/account/billing` with a setup CTA. Incomplete swim setup surfaces via the Dashboard 3-step checklist, sidebar `N left` badge, and slim top nudge bar across non-onboarding member pages.
+
 ### Sessions & Attendance
 
 | Route                         | File                                                   | Purpose                         |
@@ -445,9 +447,9 @@ _Last updated: February 2026_
 | Route                         | File                                                   | Protection and purpose                                                                   |
 | ----------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `/media-vault/upload/[token]` | `src/app/(public)/media-vault/upload/[token]/page.tsx` | Public capability-link uploader; the backend validates expiry, revocation and byte quota |
-| `/account/media-vault`        | `src/app/(member)/account/media-vault/page.tsx`        | Authenticated member's active media/gallery-support assignments                          |
-| `/account/media-vault/[id]`   | `src/app/(member)/account/media-vault/[id]/page.tsx`   | Contributor uploader for one assigned session vault                                      |
-| `/admin/media-vault`          | `src/app/(admin)/admin/media-vault/page.tsx`           | Create and monitor date/session-specific private vaults                                  |
+| `/account/media-vault`        | `src/app/(member)/account/media-vault/page.tsx`        | Member media gallery + reactive Curator tabs (`?view=assignments` Assigned Vaults directory & `?view=volunteer` Curator Library) |
+| `/account/media-vault/[id]`   | `src/app/(member)/account/media-vault/[id]/page.tsx`   | Curator Review / Upload Edits / Exports workspace (full editorial & clip-to-vault parity) or contributor uploader |
+| `/admin/media-vault`          | `src/app/(admin)/admin/media-vault/page.tsx`           | Create/monitor private vaults, manage Standing Media Curators, and grant bulk per-vault access |
 | `/admin/media-vault/[id]`     | `src/app/(admin)/admin/media-vault/[id]/page.tsx`      | Curate, approve/publish, manage access/links, exports and bandwidth                      |
 
 The public capability route is intentionally outside the authenticated member

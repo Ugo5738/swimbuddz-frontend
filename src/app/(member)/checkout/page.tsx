@@ -26,7 +26,12 @@ import {
   previewCommunityExperienceCheckout,
 } from "@/lib/clubOnboarding";
 import type { components } from "@/lib/api-types";
-import { savePaymentIntentCache } from "@/lib/paymentCache";
+import { useOptionalMemberProfile } from "@/lib/member-profile-context";
+import {
+  markCommunityActivatedWelcome,
+  savePaymentIntentCache,
+  takeMembershipReturnPath,
+} from "@/lib/paymentCache";
 import { isTierPaid } from "@/lib/tiers";
 import {
   Cohort,
@@ -77,6 +82,7 @@ type PaymentIntent = {
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const refetchShellMember = useOptionalMemberProfile()?.refetch;
   const { state, setDiscountCode, clearState } = useUpgrade();
 
   const [member, setMember] = useState<Member | null>(null);
@@ -680,7 +686,14 @@ function CheckoutContent() {
           toast.success(`Payment reference created: ${intent.reference}`);
         }
         clearState();
-        router.push("/account/billing");
+        const communityActivated =
+          intent.purpose === "community" && intent.status === "paid" && intent.entitlement_applied_at;
+        if (communityActivated) {
+          markCommunityActivatedWelcome();
+          toast.success("Welcome to SwimBuddz! Your Community membership is active.");
+          refetchShellMember?.();
+        }
+        router.push(communityActivated ? (takeMembershipReturnPath() ?? "/account") : "/account/billing");
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Payment failed";

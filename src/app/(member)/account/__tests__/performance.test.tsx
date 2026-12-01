@@ -46,6 +46,25 @@ describe("member dashboard request budget", () => {
     expect(mocks.apiGet.mock.calls.filter(([path]) => path === "/api/v1/members/me")).toHaveLength(1);
   });
 
+  it("makes the remaining swim setup visible on the active member dashboard", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) =>
+      path === "/api/v1/members/me"
+        ? {
+            id: "member-1",
+            first_name: "Amara",
+            membership: { tier_statuses: { community: { status: "active" } } },
+          }
+        : []
+    );
+    render(<MemberLayout><MemberDashboardPage /></MemberLayout>);
+    expect(await screen.findByRole("heading", { name: "Complete your swim setup" }))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Your membership is active\. Add your profile details/))
+      .toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continue Setup" }))
+      .toHaveAttribute("href", "/account/onboarding");
+  });
+
   it("does not start obsolete session discovery while attendance is pending or loaded", async () => {
     let resolveAttendance!: (value: unknown) => void;
     const attendance = new Promise((resolve) => { resolveAttendance = resolve; });

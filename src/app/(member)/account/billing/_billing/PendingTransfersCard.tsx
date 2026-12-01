@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { apiPost } from "@/lib/api";
 import { BANK_TRANSFER_ACCOUNT } from "@/lib/bank-transfer";
 import { uploadMedia } from "@/lib/media";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -165,11 +166,24 @@ export function PendingTransfersCard({ pendingTransfers, onReload }: Props) {
 
             {/* Under Review Message */}
             {payment.status === "pending_review" && (
-              <div className="flex items-start gap-2 text-xs md:text-sm text-blue-700 bg-blue-50 p-2.5 md:p-3 rounded-lg">
-                <span className="flex-shrink-0">⏳</span>
-                <span>
-                  Your proof is being reviewed by our team. You'll be notified once approved.
-                </span>
+              <div className="space-y-2 text-xs md:text-sm text-blue-700 bg-blue-50 p-2.5 md:p-3 rounded-lg">
+                <div className="flex items-start gap-2">
+                  <span className="flex-shrink-0">⏳</span>
+                  <span>
+                    Your proof is being reviewed by our team. You&apos;ll be notified once approved.
+                  </span>
+                </div>
+                {["community", "community_annual"].includes((payment.purpose || "").toLowerCase()) && (
+                  <p className="pl-6">
+                    While we verify your transfer, you can{" "}
+                    <Link
+                      href="/account/onboarding"
+                      className="font-semibold text-cyan-800 underline underline-offset-2 hover:text-cyan-950"
+                    >
+                      complete your swim setup →
+                    </Link>
+                  </p>
+                )}
               </div>
             )}
 
