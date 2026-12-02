@@ -648,6 +648,7 @@ function AdminSalesAgentContent() {
                   className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium"
                 >
                   <option value="pending">Pending Approval</option>
+                  <option value="send_failed">Send Failed (Retry)</option>
                   <option value="all">All Drafts</option>
                   <option value="approved">Approved</option>
                   <option value="edited_and_approved">Edited &amp; Approved</option>
@@ -778,6 +779,14 @@ function AdminSalesAgentContent() {
                     )}
                   </div>
 
+                  {/* Send Error Alert (Retryable) */}
+                  {selectedDraft.approval_status === "send_failed" && selectedDraft.send_error && (
+                    <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+                      <div className="font-semibold">Previous Send Failed (you can edit &amp; retry)</div>
+                      <p className="mt-1">{selectedDraft.send_error}</p>
+                    </div>
+                  )}
+
                   {/* Policy Flags */}
                   {selectedDraft.policy_flags_json.length > 0 && (
                     <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
@@ -877,9 +886,19 @@ function AdminSalesAgentContent() {
 
                   {/* Draft Editor */}
                   <div className="space-y-2">
-                    <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Proposed Reply (Edit freely before sending)
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Proposed Reply (Edit freely before sending)
+                      </label>
+                      <span
+                        className={`text-[11px] font-medium ${
+                          editedText.length > 950 ? "text-amber-700" : "text-slate-400"
+                        }`}
+                      >
+                        {editedText.length} chars
+                        {editedText.length > 950 ? " · auto-splits into multiple IG DMs" : " / 1,000"}
+                      </span>
+                    </div>
                     <textarea
                       rows={5}
                       value={editedText}
