@@ -30,6 +30,14 @@ export function SessionMediaWorkspace({ sessionId, action }: {
       <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Contributions are disabled for this session. You can still view approved media.</p>}
     {action === "contribute" && vault.effective_role !== "viewer" &&
       <VaultUploader vault={vault} scope={{kind:"member",vaultId:vault.id}} />}
-    <VaultLibrary vaults={[vault]} />
+    <VaultLibrary
+      vaults={[vault]}
+      initialVaultId={vault.id}
+      emptyMessage={
+        vault.item_count > 0
+          ? "No shared files are visible yet — footage uploaded to this session is still being reviewed and cleared for consent by our media team."
+          : "No photos or videos have been uploaded for this swim yet."
+      }
+    />
   </section>;
 }

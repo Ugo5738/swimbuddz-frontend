@@ -17,7 +17,8 @@ import {
   X,
 } from "lucide-react";
 
-import { CURATOR_PRESET_TAGS, type VaultMedia } from "@/lib/media-vault";
+import type { VaultMedia } from "@/lib/media-vault";
+import { CuratorTagInput } from "./CuratorTagInput";
 import { MemberClipTool } from "./MemberClipTool";
 
 export function VaultVideoThumbnail({
@@ -27,6 +28,10 @@ export function VaultVideoThumbnail({
   item: VaultMedia;
   onWatch: () => void;
 }) {
+  const isPreparing =
+    item.preview_status === "pending" || item.preview_status === "processing";
+  const isReady = Boolean(item.preview_url);
+
   return (
     <>
       {item.thumbnail_url ? (
@@ -47,11 +52,23 @@ export function VaultVideoThumbnail({
         onClick={onWatch}
         disabled={item.processing_status !== "ready"}
         aria-label={`Watch ${item.original_filename ?? "video"}`}
-        className="absolute inset-0 flex items-center justify-center bg-slate-950/10 text-white transition hover:bg-slate-950/30 disabled:cursor-not-allowed disabled:opacity-50"
+        className="absolute inset-0 flex items-center justify-center bg-slate-950/15 text-white transition hover:bg-slate-950/35 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <span className="flex items-center gap-2 rounded-full bg-slate-950/80 px-3 py-2 text-xs font-semibold shadow-lg">
-          <Play className="h-4 w-4 fill-current" /> Watch
-        </span>
+        {isPreparing ? (
+          <span className="flex items-center gap-1.5 rounded-full bg-cyan-950/90 px-3 py-2 text-[11px] font-semibold text-cyan-100 shadow-lg ring-1 ring-cyan-400/40">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-300" />
+            Preparing preview…
+          </span>
+        ) : isReady ? (
+          <span className="flex items-center gap-2 rounded-full bg-slate-950/80 px-3 py-2 text-xs font-semibold shadow-lg">
+            <Play className="h-4 w-4 fill-current" /> Watch
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3 py-2 text-[11px] font-semibold text-amber-100 shadow-lg ring-1 ring-amber-400/40">
+            <Play className="h-3.5 w-3.5 fill-current text-amber-300" />
+            Prepare &amp; watch
+          </span>
+        )}
       </button>
     </>
   );
@@ -67,6 +84,8 @@ export function VaultVideoDialog({
   canRequest = true,
   canEditClip = false,
   canCurate = false,
+  availableTags = [],
+  onCustomTagCreated,
   onQuickReview,
   onSavedToVault,
   hasPrev = false,
@@ -84,6 +103,8 @@ export function VaultVideoDialog({
   canRequest?: boolean;
   canEditClip?: boolean;
   canCurate?: boolean;
+  availableTags?: string[];
+  onCustomTagCreated?: (tag: string) => void;
   onQuickReview?: (
     body: Record<string, unknown>,
     successMessage: string,
@@ -161,12 +182,13 @@ export function VaultVideoDialog({
     }
   };
 
-  const toggleQuickTag = async (tag: string) => {
-    const hasTag = (item.labels ?? []).includes(tag);
-    await runQuickReview(
-      hasTag ? { remove_labels: [tag] } : { add_labels: [tag] },
-      hasTag ? `Removed tag "${tag}"` : `Added tag "${tag}"`,
-    );
+  const handleAddTag = async (tag: string) => {
+    onCustomTagCreated?.(tag);
+    await runQuickReview({ add_labels: [tag] }, `Added tag "${tag}"`);
+  };
+
+  const handleRemoveTag = async (tag: string) => {
+    await runQuickReview({ remove_labels: [tag] }, `Removed tag "${tag}"`);
   };
 
   const imageSrc = item.preview_url || item.thumbnail_url;
@@ -270,7 +292,7 @@ export function VaultVideoDialog({
                 key={item.preview_url}
                 controls
                 playsInline
-                preload="metadata"
+                preload="auto"
                 poster={item.thumbnail_url ?? undefined}
                 onError={onError}
                 onLoadedMetadata={(event) =>
@@ -304,7 +326,7 @@ export function VaultVideoDialog({
                     className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-cyan-600"
                   >
                     <Scissors className="h-3.5 w-3.5" />
-                    {showClipTool ? "Hide clip cutter" : "Cut video / Save clip"}
+                    {showClipTool ? "Hide clip editor" : "Cut video / Save clip"}
                   </button>
                 )}
                 {canRequest && (
@@ -330,20 +352,45 @@ export function VaultVideoDialog({
                     onSeek={handleSeek}
                     onPreviewRange={handlePreviewRange}
                     onSavedToVault={onSavedToVault}
+                    availableTags={availableTags}
                   />
                 </div>
               )}
             </>
           ) : (
-            <div className="flex min-h-64 flex-col items-center justify-center gap-3 px-6 text-center">
+            <div className="flex min-h-64 flex-col items-center justify-center gap-3 px-6 py-8 text-center">
               {working ||
               ["pending", "processing"].includes(item.preview_status) ? (
                 <>
-                  <Loader2 className="h-9 w-9 animate-spin" />
-                  <p>
-                    Preparing a phone-friendly preview. This can take a few
-                    minutes for large videos.
+                  <Loader2 className="h-9 w-9 animate-spin text-cyan-400" />
+                  <p className="font-semibold text-white">
+                    Preparing preview in the background on our servers
                   </p>
+                  <p className="max-w-md text-xs leading-relaxed text-slate-300">
+                    You don&apos;t have to stay here — close this video, move on
+                    to other clips, or even leave this page. Processing keeps
+                    running automatically and this video will be ready when you
+                    come back.
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    {hasNext && onNext && (
+                      <button
+                        type="button"
+                        onClick={onNext}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-500"
+                      >
+                        Keep preparing &amp; next item
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="rounded-lg border border-white/20 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                    >
+                      Close &amp; keep preparing
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
@@ -500,25 +547,17 @@ export function VaultVideoDialog({
               </div>
 
               {showQuickTags && (
-                <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2.5">
-                  {CURATOR_PRESET_TAGS.map((tag) => {
-                    const active = (item.labels ?? []).includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        disabled={triaging}
-                        onClick={() => void toggleQuickTag(tag)}
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                          active
-                            ? "bg-cyan-500 text-slate-950"
-                            : "bg-white/10 text-slate-200 hover:bg-white/20"
-                        }`}
-                      >
-                        {active ? `✓ ${tag}` : `+ ${tag}`}
-                      </button>
-                    );
-                  })}
+                <div className="border-t border-white/10 pt-2.5">
+                  <CuratorTagInput
+                    selected={item.labels ?? []}
+                    suggestions={availableTags}
+                    disabled={triaging}
+                    theme="dark"
+                    inputLabel="Add or search item tag"
+                    placeholder="Type a custom tag or pick an existing tag…"
+                    onAdd={handleAddTag}
+                    onRemove={handleRemoveTag}
+                  />
                 </div>
               )}
 
