@@ -76,7 +76,15 @@ export default function AcademyRequirementsPage() {
         setCohorts(nextCohorts);
         setMilestones(nextMilestones);
         setModules(nextModules);
-        setProgramId((current) => current || nextPrograms[0]?.id || "");
+        const queryProgramId =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("programId")
+            : null;
+        const matchedQueryProgram =
+          queryProgramId && nextPrograms.some((p) => p.id === queryProgramId)
+            ? queryProgramId
+            : null;
+        setProgramId((current) => current || matchedQueryProgram || nextPrograms[0]?.id || "");
         setMilestoneId((current) => current || nextMilestones[0]?.id || "");
         setModuleId((current) => current || nextModules[0]?.id || "");
       })
@@ -104,7 +112,15 @@ export default function AcademyRequirementsPage() {
     }
     let active = true;
     AcademyRequirementsApi.listProgramAssignments(programId)
-      .then((res) => active && setProgramAssignments(res))
+      .then((res) => {
+        if (!active) return;
+        setProgramAssignments(res);
+        const nextOrder =
+          res.modules.length > 0
+            ? Math.max(...res.modules.map((m) => m.order_index)) + 1
+            : 0;
+        setModuleOrder(String(nextOrder));
+      })
       .catch(() => active && setProgramAssignments(null));
     return () => {
       active = false;

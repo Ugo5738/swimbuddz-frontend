@@ -1,5 +1,6 @@
 "use client";
 
+import { V2CurriculumView } from "@/components/academy/V2CurriculumView";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -15,6 +16,10 @@ import {
   ProgramCurriculum,
   ProgramLevel,
 } from "@/lib/academy";
+import {
+  CurriculumLibraryApi,
+  type ProgramV2Syllabus,
+} from "@/lib/academy/curriculum-library";
 import { Member, MembersApi } from "@/lib/members";
 import { UpgradeProvider, useUpgrade } from "@/lib/upgradeContext";
 import Image from "next/image";
@@ -383,6 +388,7 @@ function ProgramDetailPageInner() {
   const [program, setProgram] = useState<Program | null>(null);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [curriculum, setCurriculum] = useState<ProgramCurriculum | null>(null);
+  const [v2Syllabus, setV2Syllabus] = useState<ProgramV2Syllabus | null>(null);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [coaches, setCoaches] = useState<Record<string, Member>>({});
@@ -410,6 +416,7 @@ function ProgramDetailPageInner() {
         programData,
         milestonesData,
         curriculumData,
+        v2SyllabusData,
         cohortsData,
         enrollmentsData,
         interestData,
@@ -417,6 +424,9 @@ function ProgramDetailPageInner() {
         AcademyApi.getProgram(programId),
         AcademyApi.listMilestones(programId),
         AcademyApi.getCurriculum(programId).catch(() => null),
+        CurriculumLibraryApi.programSyllabus(programId, { auth: true }).catch(
+          () => null,
+        ),
         AcademyApi.getEnrollableCohorts(programId),
         AcademyApi.getMyEnrollments().catch(() => []),
         AcademyApi.checkProgramInterest(programId).catch(() => ({ registered: false })),
@@ -425,6 +435,7 @@ function ProgramDetailPageInner() {
       setProgram(programData);
       setMilestones(milestonesData);
       setCurriculum(curriculumData);
+      setV2Syllabus(v2SyllabusData);
       setCohorts(cohortsData);
       setEnrollments(enrollmentsData);
       setIsInterested(interestData.registered);
@@ -548,9 +559,43 @@ function ProgramDetailPageInner() {
 
   const price = program.price_amount ? `₦${program.price_amount.toLocaleString()}` : "Free";
   const MILESTONES_PREVIEW = 6;
+  const displayMilestones: { id: string; name: string; criteria?: string | null }[] =
+    milestones.length > 0
+      ? milestones.map((m) => ({ id: m.id, name: m.name, criteria: m.criteria }))
+      : v2Syllabus?.has_v2_curriculum
+        ? (() => {
+            const seen = new Set<string>();
+            const list: { id: string; name: string; criteria?: string | null }[] = [];
+            for (const mod of v2Syllabus.modules) {
+              for (const ms of mod.milestones) {
+                if (seen.has(ms.definition_id)) continue;
+                seen.add(ms.definition_id);
+                list.push({
+                  id: ms.version_id,
+                  name: ms.title,
+                  criteria: ms.rubric_goal || ms.description,
+                });
+              }
+            }
+            for (const ms of v2Syllabus.standalone_milestones) {
+              if (seen.has(ms.definition_id)) continue;
+              seen.add(ms.definition_id);
+              list.push({
+                id: ms.version_id,
+                name: ms.title,
+                criteria: ms.rubric_goal || ms.description,
+              });
+            }
+            return list;
+          })()
+        : [];
+  const totalMilestonesCount =
+    milestones.length > 0
+      ? milestones.length
+      : (v2Syllabus?.total_milestones ?? 0);
   const visibleMilestones = showAllMilestones
-    ? milestones
-    : milestones.slice(0, MILESTONES_PREVIEW);
+    ? displayMilestones
+    : displayMilestones.slice(0, MILESTONES_PREVIEW);
 
   // Cohorts: open/active first, then others
   const sortedCohorts = [...cohorts].sort((a, b) => {
@@ -604,7 +649,7 @@ function ProgramDetailPageInner() {
               <div className="flex flex-wrap items-center gap-4 text-sm text-white/80 md:text-base">
                 <span>📅 {program.duration_weeks} weeks</span>
                 <span className="font-bold text-white text-lg">{price}</span>
-                <span>🏆 {milestones.length} milestones</span>
+                <span>🏆 {totalMilestonesCount} milestones</span>
               </div>
             </div>
             {/* Anchor CTA — jumps straight to cohort selection */}
@@ -641,7 +686,7 @@ function ProgramDetailPageInner() {
           </Card>
 
           {/* What you'll learn */}
-          {milestones.length > 0 && (
+          {displayMilestones.length > 0 && (
             <Card className="p-6">
               <h2 className="mb-4 text-xl font-semibold text-slate-900">What You&apos;ll Learn</h2>
               <div className="space-y-3">
@@ -659,22 +704,35 @@ function ProgramDetailPageInner() {
                   </div>
                 ))}
               </div>
-              {milestones.length > MILESTONES_PREVIEW && (
+              {displayMilestones.length > MILESTONES_PREVIEW && (
                 <button
                   onClick={() => setShowAllMilestones((v) => !v)}
                   className="mt-4 text-sm font-medium text-cyan-600 hover:text-cyan-700"
                 >
                   {showAllMilestones
                     ? "Show less"
-                    : `+ ${milestones.length - MILESTONES_PREVIEW} more milestones`}
+                    : `+ ${displayMilestones.length - MILESTONES_PREVIEW} more milestones`}
                 </button>
               )}
             </Card>
           )}
 
-          {/* Curriculum — full accordion */}
-          {curriculum?.weeks && curriculum.weeks.length > 0 && (
-            <CurriculumAccordion curriculum={curriculum} />
+          {/* V2 Modular Curriculum (preferred when linked) or legacy accordion */}
+          {v2Syllabus?.has_v2_curriculum ? (
+            <Card className="p-6">
+              <V2CurriculumView
+                modules={v2Syllabus.modules}
+                standaloneMilestones={v2Syllabus.standalone_milestones}
+                heading={`Modular Curriculum (${v2Syllabus.total_modules} module${v2Syllabus.total_modules !== 1 ? "s" : ""})`}
+                subheading="Expand any module to view its lessons, drills, focal cues, and assessment milestones."
+                compact
+              />
+            </Card>
+          ) : (
+            curriculum?.weeks &&
+            curriculum.weeks.length > 0 && (
+              <CurriculumAccordion curriculum={curriculum} />
+            )
           )}
         </div>
 
@@ -697,7 +755,7 @@ function ProgramDetailPageInner() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-slate-500">Milestones</dt>
-                <dd className="font-medium text-slate-900">{milestones.length}</dd>
+                <dd className="font-medium text-slate-900">{totalMilestonesCount}</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-slate-500">Available cohorts</dt>

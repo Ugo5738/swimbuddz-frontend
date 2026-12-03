@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { V2CurriculumView } from "@/components/academy/V2CurriculumView";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import {
@@ -12,23 +13,40 @@ import {
   SOURCE_TYPE_LABELS,
 } from "@/lib/academy/competency-passport";
 
-export function LearnerV2PlanPanel({ enrollmentId }: { enrollmentId: string }) {
+export function LearnerV2PlanPanel({
+  enrollmentId,
+  onPlanLoaded,
+}: {
+  enrollmentId: string;
+  onPlanLoaded?: (plan: EnrollmentV2LearningPlan | null) => void;
+}) {
   const [plan, setPlan] = useState<EnrollmentV2LearningPlan | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
-      setPlan(await CompetencyPassportApi.enrollmentV2Plan(enrollmentId));
+      const next = await CompetencyPassportApi.enrollmentV2Plan(enrollmentId);
+      setPlan(next);
+      onPlanLoaded?.(next);
     } catch {
       setPlan(null);
+      onPlanLoaded?.(null);
     }
-  }, [enrollmentId]);
+  }, [enrollmentId, onPlanLoaded]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  if (!plan || (!plan.has_frozen_requirements && plan.drill_assignments.length === 0)) {
+  const v2Modules = plan?.modules ?? [];
+  const hasModules = Boolean(plan?.has_v2_syllabus && v2Modules.length > 0);
+
+  if (
+    !plan ||
+    (!plan.has_frozen_requirements &&
+      plan.drill_assignments.length === 0 &&
+      !hasModules)
+  ) {
     return null;
   }
 
@@ -132,6 +150,17 @@ export function LearnerV2PlanPanel({ enrollmentId }: { enrollmentId: string }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {hasModules && (
+        <div className="border-t border-slate-200 pt-4">
+          <V2CurriculumView
+            modules={v2Modules}
+            heading="Course Modules, Lessons & Drills"
+            subheading="Review each module's drills and single focal cues before class."
+            compact
+          />
+        </div>
       )}
 
       {plan.drill_assignments.length > 0 && (
