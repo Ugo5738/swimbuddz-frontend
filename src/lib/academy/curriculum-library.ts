@@ -101,6 +101,89 @@ export interface ModuleComposition {
   }[];
 }
 
+export interface V2SyllabusDrill {
+  drill_id: string;
+  drill_version_id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  version: number;
+  primary_focal_cue: string;
+  steps: string[];
+  order_index: number;
+  sets: number;
+  distance_m: number | null;
+  requires_supervision: boolean;
+}
+
+export interface V2SyllabusLesson {
+  lesson_id: string;
+  lesson_version_id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  version: number;
+  duration_minutes: number;
+  order_index: number;
+  blocks: { duration_minutes?: number; activity?: string }[];
+  drills: V2SyllabusDrill[];
+}
+
+export interface V2SyllabusMilestone {
+  assignment_id?: string;
+  definition_id: string;
+  version_id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  version: number;
+  rubric_goal: string | null;
+  criteria: string[];
+  evidence_policy: "video" | "time_trial" | "observation";
+  safety_gate: boolean;
+  required_for_completion: boolean;
+  order_index?: number;
+  target_week?: number | null;
+}
+
+export interface V2SyllabusQuiz {
+  quiz_id: string;
+  quiz_version_id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  version: number;
+  passing_percent: number;
+  question_count: number;
+  required_for_completion: boolean;
+}
+
+export interface V2SyllabusModule {
+  assignment_id: string;
+  order_index: number;
+  module_id: string;
+  module_version_id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  version: number;
+  outcomes: string[];
+  lessons: V2SyllabusLesson[];
+  milestones: V2SyllabusMilestone[];
+  quizzes: V2SyllabusQuiz[];
+}
+
+export interface ProgramV2Syllabus {
+  program_id: string;
+  has_v2_curriculum: boolean;
+  modules: V2SyllabusModule[];
+  standalone_milestones: V2SyllabusMilestone[];
+  total_modules: number;
+  total_lessons: number;
+  total_milestones: number;
+  total_quizzes: number;
+}
+
 const base = "/api/v1/academy/admin/curriculum-library";
 
 export const CurriculumLibraryApi = {
@@ -234,6 +317,12 @@ export const CurriculumLibraryApi = {
     apiDelete<void>(
       `${base}/milestones/${milestoneDefinitionId}/remedial-drills/${linkId}`,
       { auth: true },
+    ),
+
+  programSyllabus: (programId: string, options?: { auth?: boolean }) =>
+    apiGet<ProgramV2Syllabus>(
+      `/api/v1/academy/programs/${programId}/curriculum-v2`,
+      { auth: options?.auth ?? false },
     ),
 };
 

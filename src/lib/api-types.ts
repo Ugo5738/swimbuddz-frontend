@@ -7025,6 +7025,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academy/programs/{program_id}/curriculum-v2": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Program Curriculum V2
+         * @description Read-only V2 stacked syllabus (modules, lessons, drills, milestones, quizzes).
+         *
+         *     Publicly readable for published programmes; unpublished drafts require admin access.
+         */
+        get: operations["get_program_curriculum_v2_academy_programs__program_id__curriculum_v2_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academy/milestones": {
         parameters: {
             query?: never;
@@ -69826,6 +69848,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_program_curriculum_v2_academy_programs__program_id__curriculum_v2_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

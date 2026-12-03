@@ -1,9 +1,14 @@
 "use client";
 
 import { LiveTestimonials } from "@/components/academy/LiveTestimonials";
+import { V2CurriculumView } from "@/components/academy/V2CurriculumView";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { AcademyApi, Cohort, Program, ProgramCurriculum } from "@/lib/academy";
+import {
+  CurriculumLibraryApi,
+  type ProgramV2Syllabus,
+} from "@/lib/academy/curriculum-library";
 import { apiEndpoints } from "@/lib/config";
 import Image from "next/image";
 import Link from "next/link";
@@ -36,6 +41,7 @@ export default function ProgramLandingPage() {
   const [program, setProgram] = useState<Program | null>(null);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [curriculum, setCurriculum] = useState<ProgramCurriculum | null>(null);
+  const [v2Syllabus, setV2Syllabus] = useState<ProgramV2Syllabus | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFoundState, setNotFoundState] = useState(false);
   const [galleryImages, setGalleryImages] = useState<{ src: string; alt: string }[]>([]);
@@ -57,14 +63,15 @@ export default function ProgramLandingPage() {
 
         setProgram(match);
 
-        // Cohorts and curriculum are both non-fatal — the program still
-        // renders without them. Fetch in parallel to keep mobile TTI low.
-        const [cohortRes, curriculumRes] = await Promise.allSettled([
+        // Cohorts and curricula are non-fatal — the program still renders without them.
+        const [cohortRes, curriculumRes, v2Res] = await Promise.allSettled([
           AcademyApi.listCohorts(match.id),
           AcademyApi.getCurriculum(match.id),
+          CurriculumLibraryApi.programSyllabus(match.id),
         ]);
         if (cohortRes.status === "fulfilled") setCohorts(cohortRes.value);
         if (curriculumRes.status === "fulfilled") setCurriculum(curriculumRes.value);
+        if (v2Res.status === "fulfilled") setV2Syllabus(v2Res.value);
       } catch {
         setNotFoundState(true);
       } finally {
@@ -234,8 +241,17 @@ export default function ProgramLandingPage() {
         </Card>
       </section>
 
-      {/* Week-by-week curriculum (non-fatal — hidden if no active curriculum) */}
-      {curriculum && curriculum.weeks.length > 0 && (
+      {/* V2 Modular Curriculum (preferred when V2 modules/milestones are stacked) */}
+      {v2Syllabus?.has_v2_curriculum ? (
+        <V2CurriculumView
+          modules={v2Syllabus.modules}
+          standaloneMilestones={v2Syllabus.standalone_milestones}
+          heading="Your modular journey"
+          subheading="Every module builds progressively — explore the exact lessons, drills, and verified milestones."
+        />
+      ) : (
+        /* Legacy Week-by-week curriculum (fallback when no V2 syllabus is linked) */
+        curriculum && curriculum.weeks.length > 0 && (
         <section className="space-y-6">
           <div>
             <h2 className="text-2xl font-semibold text-slate-900">Your week-by-week journey</h2>
@@ -318,7 +334,7 @@ export default function ProgramLandingPage() {
               ))}
           </div>
         </section>
-      )}
+      ))}
 
       {/* Open cohorts */}
       <section id="cohorts" className="space-y-6 scroll-mt-24">

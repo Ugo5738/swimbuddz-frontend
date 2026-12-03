@@ -4,6 +4,7 @@ import { EvidenceMedia } from "@/components/academy/EvidenceMedia";
 import { LearnerKnowledgeQuizzes } from "@/components/academy/LearnerKnowledgeQuizzes";
 import { SupplementaryEvidence } from "@/components/academy/SupplementaryEvidence";
 import { LearnerV2PlanPanel } from "@/components/academy/LearnerV2PlanPanel";
+import type { EnrollmentV2LearningPlan } from "@/lib/academy/competency-passport";
 import { MilestoneClaimModal } from "@/components/academy/MilestoneClaimModal";
 import {
   WithdrawEnrollmentModal,
@@ -45,6 +46,7 @@ export default function EnrollmentDetailPage() {
 
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [v2Plan, setV2Plan] = useState<EnrollmentV2LearningPlan | null>(null);
   const [progress, setProgress] = useState<StudentProgress[]>([]);
   const [cohortSessions, setCohortSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
@@ -216,11 +218,22 @@ export default function EnrollmentDetailPage() {
   const isDropped = enrollment.status === EnrollmentStatus.DROPPED;
   const isSuspended = !!enrollment.access_suspended;
 
-  // Calculate progress
-  const achievedCount = progress.filter((p) => p.status === "achieved").length;
+  // Calculate progress (fall back to V2 frozen milestones when no legacy milestones exist)
+  const v2Milestones = v2Plan?.has_frozen_requirements ? v2Plan.milestones : [];
+  const hasV2Content = Boolean(
+    v2Plan?.has_frozen_requirements ||
+      (v2Plan?.has_v2_syllabus && (v2Plan.modules?.length ?? 0) > 0),
+  );
+  const usingV2Progress = milestones.length === 0 && v2Milestones.length > 0;
+  const achievedCount = usingV2Progress
+    ? v2Milestones.filter((m) => m.passport_status === "verified").length
+    : progress.filter((p) => p.status === "achieved").length;
+  const totalMilestonesCount = usingV2Progress
+    ? v2Milestones.length
+    : milestones.length;
   const progressPercent =
-    milestones.length > 0
-      ? Math.round((achievedCount / milestones.length) * 100)
+    totalMilestonesCount > 0
+      ? Math.round((achievedCount / totalMilestonesCount) * 100)
       : 0;
 
   // Installment schedule
@@ -364,7 +377,7 @@ export default function EnrollmentDetailPage() {
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-semibold text-slate-900">Overall Progress</h2>
               <span className="text-sm text-slate-600">
-                {achievedCount} of {milestones.length} milestones
+                {achievedCount} of {totalMilestonesCount} milestones
               </span>
             </div>
             <div className="h-3 w-full rounded-full bg-slate-200">
@@ -422,16 +435,17 @@ export default function EnrollmentDetailPage() {
 
           <LearnerKnowledgeQuizzes enrollmentId={enrollmentId} />
 
-          {/* Milestones */}
-          <Card className="p-6">
-            <h2 className="mb-4 text-xl font-semibold text-slate-900">
-              Milestones
-            </h2>
-            {milestones.length === 0 ? (
-              <p className="py-6 text-center text-slate-500">
-                No milestones defined for this program yet.
-              </p>
-            ) : (
+          {/* Legacy Milestones (hidden when empty and V2 curriculum/plan is active) */}
+          {(milestones.length > 0 || !hasV2Content) && (
+            <Card className="p-6">
+              <h2 className="mb-4 text-xl font-semibold text-slate-900">
+                Milestones
+              </h2>
+              {milestones.length === 0 ? (
+                <p className="py-6 text-center text-slate-500">
+                  No milestones defined for this program yet.
+                </p>
+              ) : (
               <div className="space-y-3">
                 {milestones.map((milestone) => {
                   const milestoneProgress = progress.find(
@@ -630,9 +644,13 @@ export default function EnrollmentDetailPage() {
               </div>
             )}
           </Card>
+          )}
 
-          {/* V2 Competency Plan, Prior Credit & TI Practice Drills */}
-          <LearnerV2PlanPanel enrollmentId={enrollmentId} />
+          {/* V2 Competency Plan, Course Modules, Prior Credit & Practice Drills */}
+          <LearnerV2PlanPanel
+            enrollmentId={enrollmentId}
+            onPlanLoaded={setV2Plan}
+          />
 
           {/* Upcoming Sessions */}
           <Card className="p-6">
