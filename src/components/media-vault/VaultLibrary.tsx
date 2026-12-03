@@ -18,13 +18,30 @@ import { apiPost } from "@/lib/api";
 import { VaultMediaLabels } from "./VaultMediaDialogs";
 import { VaultVideoDialog } from "./VaultVideoDialog";
 
-export function VaultLibrary({ vaults, admin = false }: { vaults: MediaVault[]; admin?: boolean }) {
+export function VaultLibrary({
+  vaults,
+  admin = false,
+  initialVaultId,
+  emptyMessage,
+}: {
+  vaults: MediaVault[];
+  admin?: boolean;
+  initialVaultId?: string;
+  emptyMessage?: string;
+}) {
   const [data, setData] = useState<VaultMediaList | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [tagsLoadError, setTagsLoadError] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [match, setMatch] = useState<"any" | "all">("any");
-  const [vaultId, setVaultId] = useState("");
+  const [vaultId, setVaultId] = useState(initialVaultId ?? "");
+
+  useEffect(() => {
+    if (initialVaultId !== undefined) {
+      setVaultId(initialVaultId);
+      setPage(1);
+    }
+  }, [initialVaultId]);
   const [kind, setKind] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -176,7 +193,7 @@ export function VaultLibrary({ vaults, admin = false }: { vaults: MediaVault[]; 
 
   return (
     <section className="space-y-5" aria-label="Media library">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={initialVaultId ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
         <label className="text-sm font-medium text-slate-700">
           Search media
           <input
@@ -190,24 +207,26 @@ export function VaultLibrary({ vaults, admin = false }: { vaults: MediaVault[]; 
             className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base"
           />
         </label>
-        <label className="text-sm font-medium text-slate-700">
-          Vault
-          <select
-            value={vaultId}
-            onChange={(e) => {
-              setVaultId(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base"
-          >
-            <option value="">All vaults</option>
-            {vaults.map((vault) => (
-              <option key={vault.id} value={vault.id}>
-                {vault.title}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!initialVaultId && (
+          <label className="text-sm font-medium text-slate-700">
+            Vault
+            <select
+              value={vaultId}
+              onChange={(e) => {
+                setVaultId(e.target.value);
+                setPage(1);
+              }}
+              className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base"
+            >
+              <option value="">All vaults</option>
+              {vaults.map((vault) => (
+                <option key={vault.id} value={vault.id}>
+                  {vault.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <FilterTabs
         options={[
@@ -297,7 +316,7 @@ export function VaultLibrary({ vaults, admin = false }: { vaults: MediaVault[]; 
       </p>
       {!loading && !error && data?.total === 0 && (
         <div className="rounded-xl border bg-white p-8 text-center text-slate-600">
-          No media matches these filters.
+          {emptyMessage || "No media matches these filters."}
         </div>
       )}
       {!error && (
@@ -516,6 +535,7 @@ export function VaultLibrary({ vaults, admin = false }: { vaults: MediaVault[]; 
       {viewingVideo && (
         <VaultVideoDialog
           canEditClip={canEditViewingClip}
+          availableTags={tags}
           item={viewingVideo}
           working={videoWorking}
           error={videoError}

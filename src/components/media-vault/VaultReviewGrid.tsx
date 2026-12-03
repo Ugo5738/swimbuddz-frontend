@@ -239,11 +239,62 @@ export function VaultReviewGrid({ vaultId, admin = false, role }: Props) {
     }
   };
 
+  const unreadyVideosOnPage = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          item.media_type === "VIDEO" &&
+          item.processing_status === "ready" &&
+          !item.preview_url &&
+          item.preview_status !== "pending" &&
+          item.preview_status !== "processing",
+      ),
+    [items],
+  );
+
+  const prepareAllPreviewsOnPage = async () => {
+    if (!unreadyVideosOnPage.length) return;
+    setActing(true);
+    try {
+      const targetIds = unreadyVideosOnPage.map((v) => v.id);
+      setItems((prev) =>
+        prev.map((item) =>
+          targetIds.includes(item.id)
+            ? { ...item, preview_status: "pending" }
+            : item,
+        ),
+      );
+      await Promise.all(
+        targetIds.map((id) => mediaVaultApi.requestPreview(vaultId, id)),
+      );
+      toast.success(
+        `Queued ${targetIds.length} video preview${targetIds.length === 1 ? "" : "s"} in the background — you can leave this page and come back once ready.`,
+      );
+      await loadItems(true);
+    } catch (previewError) {
+      toast.error(
+        previewError instanceof Error
+          ? previewError.message
+          : "Could not queue previews",
+      );
+    } finally {
+      setActing(false);
+    }
+  };
+
   const requestVideoPreview = async (itemId: string, force = false) => {
     setPlayerWorking(true);
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === itemId ? { ...item, preview_status: "pending" } : item,
+      ),
+    );
     try {
       await mediaVaultApi.requestPreview(vaultId, itemId, force);
       setPlayerError(false);
+      toast.info(
+        "Preview queued in the background — it keeps preparing even if you close this video or leave the page.",
+      );
       await loadItems(true);
     } catch (previewError) {
       toast.error(
@@ -478,6 +529,18 @@ export function VaultReviewGrid({ vaultId, admin = false, role }: Props) {
             Ready for social
           </button>
           <div className="flex items-center gap-2">
+            {unreadyVideosOnPage.length > 0 && (
+              <button
+                type="button"
+                disabled={acting}
+                onClick={() => void prepareAllPreviewsOnPage()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-900 hover:bg-cyan-100 disabled:opacity-50"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Prepare {unreadyVideosOnPage.length} preview
+                {unreadyVideosOnPage.length === 1 ? "" : "s"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void loadItems()}
@@ -1092,6 +1155,14 @@ export function VaultReviewGrid({ vaultId, admin = false, role }: Props) {
         <VaultVideoDialog
           canEditClip={canCurate}
           canCurate={canCurate}
+          availableTags={allTagOptions}
+          onCustomTagCreated={(tag) =>
+            setAvailableTags((prev) =>
+              prev.some((t) => t.toLowerCase() === tag.toLowerCase())
+                ? prev
+                : [...prev, tag],
+            )
+          }
           item={viewingItem}
           working={playerWorking}
           error={playerError}

@@ -35,6 +35,7 @@ export type MediaVault = {
   created_at: string;
   updated_at: string;
   effective_role: VaultRole | null;
+  is_assigned?: boolean;
   item_count: number;
   pending_review_count: number;
   video_count?: number;

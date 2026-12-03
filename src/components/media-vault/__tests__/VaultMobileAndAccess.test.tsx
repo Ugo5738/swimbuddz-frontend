@@ -345,4 +345,42 @@ describe("Media vault management", () => {
       expect(mediaVaultApi.revokeStandingGrant).toHaveBeenCalledWith("sg-1"),
     );
   });
+
+  it("excludes regular attendee sessions and personal vaults from Assigned Vaults when is_assigned is false", async () => {
+    vi.mocked(apiGet).mockResolvedValue({
+      items: [
+        {
+          ...vault,
+          id: "vault-real-assignment",
+          title: "Academy Cohort 5",
+          effective_role: "curator",
+          is_assigned: true,
+          item_count: 3,
+        },
+        {
+          ...vault,
+          id: "vault-attended-only",
+          title: "Saturday Club Swim (Attended)",
+          effective_role: "contributor",
+          is_assigned: false,
+          item_count: 11,
+        },
+        {
+          ...vault,
+          id: "vault-personal",
+          title: "My Swim Uploads",
+          owner_member_id: "member-self",
+          effective_role: "contributor",
+          is_assigned: false,
+          item_count: 1,
+        },
+      ],
+    });
+    render(<VolunteerMediaWorkspace />);
+    expect(await screen.findByText("Academy Cohort 5")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Saturday Club Swim (Attended)"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("My Swim Uploads")).not.toBeInTheDocument();
+  });
 });
