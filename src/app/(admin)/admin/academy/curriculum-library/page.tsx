@@ -34,6 +34,7 @@ export default function CurriculumLibraryPage() {
   const [newCode, setNewCode] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [search, setSearch] = useState("");
+  const [trackFilter, setTrackFilter] = useState<"all" | "beg" | "ti" | "coach">("all");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (nextKind: CurriculumKind) => {
@@ -77,9 +78,17 @@ export default function CurriculumLibraryPage() {
   }, [kind, selectedId]);
 
   const selected = definitions.find((item) => item.id === selectedId);
-  const visibleDefinitions = definitions.filter((item) =>
-    `${item.title} ${item.code}`.toLowerCase().includes(search.toLowerCase()),
-  );
+  const visibleDefinitions = definitions.filter((item) => {
+    const matchesSearch = `${item.title} ${item.code}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+    if (!matchesSearch) return false;
+    if (trackFilter === "all") return true;
+    const code = item.code.toUpperCase();
+    if (trackFilter === "beg") return code.includes("-BEG-");
+    if (trackFilter === "coach") return code.includes("-COACH-");
+    return /-(F[1-4]|S[1-4]|A[1-2])-/.test(code);
+  });
 
   const switchKind = (nextKind: CurriculumKind) => {
     setKind(nextKind);
@@ -306,6 +315,30 @@ export default function CurriculumLibraryPage() {
               <h2 className="text-lg font-semibold text-slate-900">
                 Library entries ({visibleDefinitions.length})
               </h2>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by track">
+                {(
+                  [
+                    { id: "all", label: "All tracks" },
+                    { id: "beg", label: "Beginner Method" },
+                    { id: "ti", label: "Foundations (F1–A1)" },
+                    { id: "coach", label: "Coach L1" },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    aria-pressed={trackFilter === pill.id}
+                    onClick={() => setTrackFilter(pill.id)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                      trackFilter === pill.id
+                        ? "bg-cyan-700 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
               <Input
                 label="Search"
                 name="search"

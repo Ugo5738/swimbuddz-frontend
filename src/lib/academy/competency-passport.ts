@@ -1,4 +1,5 @@
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import type { V2SyllabusModule } from "@/lib/academy/curriculum-library";
 
 export type CompetencyStatus = "verified" | "expired" | "recheck_required" | "revoked";
 export type VerificationSourceType =
@@ -174,7 +175,9 @@ export interface EnrollmentV2LearningPlan {
   enrollment_id: string;
   cohort_id: string | null;
   has_frozen_requirements: boolean;
+  has_v2_syllabus?: boolean;
   snapshot_sha256: string | null;
+  modules?: V2SyllabusModule[];
   milestones: V2PlanMilestone[];
   drill_assignments: StudentDrillAssignment[];
 }

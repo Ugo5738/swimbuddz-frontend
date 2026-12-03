@@ -1,11 +1,16 @@
 "use client";
 
 import { AddMilestoneModal } from "@/components/academy/AddMilestoneModal";
+import { V2CurriculumView } from "@/components/academy/V2CurriculumView";
 import { Card } from "@/components/ui/Card";
 import { LoadingPage } from "@/components/ui/LoadingSpinner";
 import { Markdown } from "@/components/ui/Markdown";
 import { useMediaUrls } from "@/hooks/useMediaUrl";
 import { AcademyApi, Milestone, Program } from "@/lib/academy";
+import {
+  CurriculumLibraryApi,
+  type ProgramV2Syllabus,
+} from "@/lib/academy/curriculum-library";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +22,7 @@ export default function ProgramDetailsPage() {
 
   const [program, setProgram] = useState<Program | null>(null);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [v2Syllabus, setV2Syllabus] = useState<ProgramV2Syllabus | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishLoading, setPublishLoading] = useState(false);
   const [isAddMilestoneModalOpen, setIsAddMilestoneModalOpen] = useState(false);
@@ -27,12 +33,16 @@ export default function ProgramDetailsPage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [programData, milestonesData] = await Promise.all([
+        const [programData, milestonesData, v2Data] = await Promise.all([
           AcademyApi.getProgram(id),
           AcademyApi.listMilestones(id),
+          CurriculumLibraryApi.programSyllabus(id, { auth: true }).catch(
+            () => null,
+          ),
         ]);
         setProgram(programData);
         setMilestones(milestonesData);
+        setV2Syllabus(v2Data);
       } catch (error) {
         console.error("Failed to load program details", error);
         toast.error("Failed to load program details");
@@ -203,24 +213,42 @@ export default function ProgramDetailsPage() {
 
           {/* Curriculum Section - Improved */}
           <Card>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h2 className="text-lg font-semibold text-slate-900">
                 Curriculum
               </h2>
-              <button
-                onClick={() =>
-                  router.push(`/admin/academy/programs/${id}/curriculum`)
-                }
-                className="text-sm text-cyan-600 hover:text-cyan-700 font-medium"
-              >
-                Manage Curriculum →
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() =>
+                    router.push(`/admin/academy/requirements?programId=${id}`)
+                  }
+                  className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+                >
+                  Stack V2 Modules &amp; Requirements →
+                </button>
+                <button
+                  onClick={() =>
+                    router.push(`/admin/academy/programs/${id}/curriculum`)
+                  }
+                  className="text-sm text-cyan-600 hover:text-cyan-700 font-medium"
+                >
+                  Legacy Weekly Builder →
+                </button>
+              </div>
             </div>
-            {!program.curriculum_json ||
+            {v2Syllabus?.has_v2_curriculum ? (
+              <V2CurriculumView
+                modules={v2Syllabus.modules}
+                standaloneMilestones={v2Syllabus.standalone_milestones}
+                heading={`Stacked V2 Modules (${v2Syllabus.total_modules})`}
+                subheading="Learners and public landing pages display this modular syllabus automatically."
+                compact
+              />
+            ) : !program.curriculum_json ||
               !program.curriculum_json.weeks ||
               program.curriculum_json.weeks.length === 0 ? (
               <p className="text-sm text-slate-500">
-                No curriculum defined yet.
+                No curriculum defined yet. Stack reusable V2 modules or add legacy weeks above.
               </p>
             ) : (
               <div className="space-y-4">
