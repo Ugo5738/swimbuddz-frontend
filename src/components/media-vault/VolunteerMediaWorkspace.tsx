@@ -17,6 +17,10 @@ import { VaultLibrary } from "./VaultLibrary";
 const privileged = new Set(["contributor", "curator", "admin"]);
 
 function isAssigned(vault: MediaVault): boolean {
+  if (typeof vault.is_assigned === "boolean") {
+    return vault.is_assigned && privileged.has(vault.effective_role || "");
+  }
+  if (vault.owner_member_id) return false;
   return privileged.has(vault.effective_role || "");
 }
 

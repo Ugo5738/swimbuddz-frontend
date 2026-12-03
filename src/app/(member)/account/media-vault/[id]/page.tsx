@@ -187,7 +187,15 @@ export default function MemberMediaVaultDetailPage() {
             Uploading is available when your permissions allow it; unreviewed
             footage from others stays private.
           </div>
-          <VaultLibrary vaults={[data]} />
+          <VaultLibrary
+            vaults={[data]}
+            initialVaultId={data.id}
+            emptyMessage={
+              data.item_count > 0
+                ? "No shared files are visible yet — other contributors' uploads remain private until a curator approves and clears consent."
+                : "No media has been uploaded to this vault yet."
+            }
+          />
           {data.effective_role !== "viewer" && (
             <VaultUploader
               vault={data}

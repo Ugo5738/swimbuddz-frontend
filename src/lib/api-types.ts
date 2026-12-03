@@ -55300,6 +55300,11 @@ export interface components {
             /** Effective Role */
             effective_role?: string | null;
             /**
+             * Is Assigned
+             * @default false
+             */
+            is_assigned: boolean;
+            /**
              * Item Count
              * @default 0
              */

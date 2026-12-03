@@ -71,58 +71,180 @@ export function MediaAssignmentDialog({
   return (
     <div role="dialog" aria-modal="true" aria-label="Associate media with swimmers and sessions"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
-      <div className="w-full max-w-xl space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="text-lg font-semibold text-slate-900">Associate {items.length} files</h2>
-        <p className="text-sm text-slate-600">Tag swimmers featured in these files or link the media to a scheduled session, without reuploading the originals. Viewing access is a separate optional step below.</p>
-        <label className="block text-sm font-medium text-slate-700">
-          Swimmers featured
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search members by name or email"
-            className="mt-2 w-full rounded-lg border border-slate-300 p-3" />
-        </label>
-        {matches.length > 0 && <div className="max-h-36 overflow-y-auto rounded-lg border">
-          {matches.map(member => <button key={member.id} type="button" onClick={() => {
-            setMembers(old => old.some(m => m.id === member.id) ? old : [...old,member]);
-            setSearch(""); setMatches([]);
-          }} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-100">
-            {member.first_name} {member.last_name}{member.email ? ` · ${member.email}` : ""}
-          </button>)}
-        </div>}
-        <div className="flex flex-wrap gap-2">
-          {members.map(member => <button type="button" key={member.id}
-            className="rounded-full bg-cyan-50 px-3 py-1.5 text-xs text-cyan-900"
-            onClick={() => setMembers(old => old.filter(m => m.id !== member.id))}>
-            {member.first_name} {member.last_name} ×
-          </button>)}
+      <div className="max-h-[90dvh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Tag swimmers &amp; session ({items.length}{" "}
+            {items.length === 1 ? "file" : "files"})
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Identify which swimmers appear in{" "}
+            {items.length === 1 ? "this file" : "these files"} so it is easy to
+            find later. Tagging a swimmer does <strong>not</strong> share the
+            footage with them unless you enable viewing below.
+          </p>
         </div>
-        <label className="flex items-start gap-2 rounded-lg bg-cyan-50 p-3 text-sm text-slate-800">
-          <input type="checkbox" checked={grantAccess} disabled={!shareEligible || !members.length}
-            onChange={e => setGrantAccess(e.target.checked)} className="mt-0.5" />
-          <span><strong>Also let these swimmers view the selected files</strong>
-            <span className="mt-1 block text-xs text-slate-600">Only approved, consent-cleared photos or videos can be shared. This is separate from identifying people featured in the media.</span>
-          </span>
-        </label>
-        {!shareEligible && <p className="text-xs text-amber-800">To grant access now, first approve the files, clear consent, and use Private or Selected Members visibility in Review.</p>}
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={replaceFeatured} onChange={e => setReplaceFeatured(e.target.checked)} />
-          Replace existing featured-member associations instead of adding to them
-        </label>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={changeSession} onChange={e => setChangeSession(e.target.checked)} />
-          Also associate these files with a scheduled swim
-        </label>
-        {changeSession && <select value={sessionId} onChange={e => setSessionId(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 bg-white p-3">
-          <option value="">Select session</option>
-          {sessions.map(session => <option key={session.id} value={session.id}>
-            {session.title} · {new Date(session.starts_at).toLocaleDateString("en-NG")}
-          </option>)}
-        </select>}
-        <p className="text-xs text-amber-800">If existing session-participant visibility is changed to another session, viewing access is reset to private until you review it.</p>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg border px-4 py-2">Cancel</button>
-          <button type="button" onClick={() => void save()} disabled={busy || (!members.length && !(changeSession && sessionId) && !replaceFeatured)}
-            className="rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white disabled:opacity-40">
-            {busy ? "Saving…" : "Save association"}
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700">
+            1. Swimmers featured
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search members by name or email"
+              className="mt-2 w-full rounded-lg border border-slate-300 p-3 text-sm"
+            />
+          </label>
+          {matches.length > 0 && (
+            <div className="mt-1 max-h-36 overflow-y-auto rounded-lg border">
+              {matches.map((member) => (
+                <button
+                  key={member.id}
+                  type="button"
+                  onClick={() => {
+                    setMembers((old) =>
+                      old.some((m) => m.id === member.id)
+                        ? old
+                        : [...old, member],
+                    );
+                    setSearch("");
+                    setMatches([]);
+                  }}
+                  className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-100"
+                >
+                  {member.first_name} {member.last_name}
+                  {member.email ? ` · ${member.email}` : ""}
+                </button>
+              ))}
+            </div>
+          )}
+          {members.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {members.map((member) => (
+                <button
+                  type="button"
+                  key={member.id}
+                  className="rounded-full bg-cyan-50 px-3 py-1.5 text-xs font-medium text-cyan-900 hover:bg-cyan-100"
+                  onClick={() =>
+                    setMembers((old) => old.filter((m) => m.id !== member.id))
+                  }
+                >
+                  {member.first_name} {member.last_name} ×
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <label
+            className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-sm ${
+              shareEligible && members.length > 0
+                ? "border-cyan-200 bg-cyan-50 text-slate-900"
+                : "border-slate-200 bg-slate-50 text-slate-500"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={grantAccess}
+              disabled={!shareEligible || !members.length}
+              onChange={(e) => setGrantAccess(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              <strong className="text-slate-900">
+                2. Also let these swimmers view{" "}
+                {items.length === 1 ? "this file" : "these files"} (optional)
+              </strong>
+              <span className="mt-1 block text-xs text-slate-600">
+                Adds it to their <em>My Media</em> gallery once approved and
+                consent-cleared.
+              </span>
+            </span>
+          </label>
+          {!shareEligible && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <strong>Locked for safety:</strong> You can still tag swimmers now.
+              To unlock member viewing here, first mark{" "}
+              {items.length === 1 ? "the file" : "the files"} as{" "}
+              <strong>Approved</strong> and <strong>Consent cleared</strong>{" "}
+              (with Private or Selected Members visibility).
+            </p>
+          )}
+        </div>
+
+        <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-slate-700">
+            More options (replace existing tags or link a different swim session)
+          </summary>
+          <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+            <label className="flex items-start gap-2 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={replaceFeatured}
+                onChange={(e) => setReplaceFeatured(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                Replace existing featured-swimmer tags instead of adding to them
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={changeSession}
+                onChange={(e) => setChangeSession(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                Link {items.length === 1 ? "this file" : "these files"} to a
+                different scheduled swim session
+              </span>
+            </label>
+            {changeSession && (
+              <>
+                <select
+                  value={sessionId}
+                  onChange={(e) => setSessionId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm"
+                >
+                  <option value="">Select session</option>
+                  {sessions.map((session) => (
+                    <option key={session.id} value={session.id}>
+                      {session.title} ·{" "}
+                      {new Date(session.starts_at).toLocaleDateString("en-NG")}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-amber-800">
+                  If session-participant visibility is moved to another session,
+                  viewing access resets to private until you review it.
+                </p>
+              </>
+            )}
+          </div>
+        </details>
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={
+              busy ||
+              (!members.length &&
+                !(changeSession && sessionId) &&
+                !replaceFeatured)
+            }
+            className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-40"
+          >
+            {busy ? "Saving…" : "Save tags"}
           </button>
         </div>
       </div>
