@@ -5,10 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AssignedRequirementsPanel } from "@/components/academy/AssignedRequirementsPanel";
+import { CurriculumGuideCard } from "@/components/academy/CurriculumGuideCard";
 import { Button } from "@/components/ui/Button";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { AcademyApi, type Cohort, type Program } from "@/lib/academy";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import {
   CurriculumLibraryApi,
   type CurriculumDefinition,
@@ -270,6 +273,8 @@ export default function AcademyRequirementsPage() {
         </p>
       </header>
 
+      <CurriculumGuideCard defaultTab="workflow" />
+
       {error && (
         <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {error}
@@ -311,7 +316,10 @@ export default function AcademyRequirementsPage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="text-lg font-semibold text-slate-900">Assign an approved milestone</h2>
+          <h2 className="flex items-center gap-1.5 text-lg font-semibold text-slate-900">
+            <span>Assign an approved milestone</span>
+            <HelpTip {...ACADEMY_HELP.assignMilestone} size="xs" />
+          </h2>
           <label className="flex flex-col gap-2 text-sm font-medium text-slate-700">
             Milestone
             <select value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)} className="min-h-11 rounded-lg border border-slate-300 px-3 py-2">
@@ -361,7 +369,10 @@ export default function AcademyRequirementsPage() {
         </section>
 
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="text-lg font-semibold text-slate-900">Cohort requirements preview</h2>
+          <h2 className="flex items-center gap-1.5 text-lg font-semibold text-slate-900">
+            <span>Cohort requirements preview</span>
+            <HelpTip {...ACADEMY_HELP.requirementsPreview} size="xs" />
+          </h2>
           {!cohortId ? (
             <p className="text-sm text-slate-500">Choose a cohort to preview its requirements.</p>
           ) : !preview ? (
@@ -406,15 +417,21 @@ export default function AcademyRequirementsPage() {
               </details>
             </div>
           ) : (
-            <Button type="button" onClick={() => void freeze()} disabled={busy || !preview}>
-              Freeze cohort requirements
-            </Button>
+            <div className="inline-flex items-center gap-2">
+              <Button type="button" onClick={() => void freeze()} disabled={busy || !preview}>
+                Freeze cohort requirements
+              </Button>
+              <HelpTip {...ACADEMY_HELP.freezeCohort} size="xs" />
+            </div>
           )}
         </section>
       </div>
 
       <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-        <h2 className="text-lg font-semibold text-slate-900">Build modules from reusable content</h2>
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold text-slate-900">
+          <span>Build modules from reusable content</span>
+          <HelpTip {...ACADEMY_HELP.linkModuleToProgramme} size="xs" />
+        </h2>
         <div className="grid gap-4 md:grid-cols-3">
           <label className="flex flex-col gap-2 text-sm font-medium text-slate-700">
             Module

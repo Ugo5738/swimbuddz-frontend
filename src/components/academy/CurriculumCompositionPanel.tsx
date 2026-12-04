@@ -5,7 +5,9 @@ import { toast } from "sonner";
 
 import { MilestoneRemedialDrillsPanel } from "@/components/academy/MilestoneRemedialDrillsPanel";
 import { Button } from "@/components/ui/Button";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { Input } from "@/components/ui/Input";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import {
   type CatalogSkill,
   type CurriculumDefinition,
@@ -252,7 +254,10 @@ export function CurriculumCompositionPanel({
     return (
       <div className="space-y-3 rounded-xl border border-slate-200 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-slate-900">Lesson drills progression</h3>
+          <h3 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
+            <span>Lesson drills progression</span>
+            <HelpTip {...ACADEMY_HELP.lesson} size="xs" />
+          </h3>
           <select
             value={versionId}
             onChange={(e) => setVersionId(e.target.value)}
@@ -365,7 +370,10 @@ export function CurriculumCompositionPanel({
     return (
       <div className="space-y-3 rounded-xl border border-slate-200 p-4 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-slate-900">Module composition</h3>
+          <h3 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
+            <span>Module composition</span>
+            <HelpTip {...ACADEMY_HELP.module} size="xs" />
+          </h3>
           <select
             value={versionId}
             onChange={(e) => setVersionId(e.target.value)}
