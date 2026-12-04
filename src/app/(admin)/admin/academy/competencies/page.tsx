@@ -9,9 +9,11 @@ import { GraduationParityPanel } from "@/components/academy/GraduationParityPane
 import { IssuedVerificationsPanel } from "@/components/academy/IssuedVerificationsPanel";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { AcademyApi, type Cohort } from "@/lib/academy";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import {
   type CompetencyEvidenceRecord,
   CompetencyPassportApi,
@@ -242,38 +244,49 @@ export default function AdminAcademyCompetenciesPage() {
       </section>
 
       <nav className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setTab("promote")}
-          aria-pressed={tab === "promote"}
-          className={`rounded-lg border px-4 py-2 text-sm font-medium ${tab === "promote" ? "border-cyan-700 bg-cyan-50 text-cyan-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
-        >
-          Promote legacy achievements ({candidates.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("diagnostic")}
-          aria-pressed={tab === "diagnostic"}
-          className={`rounded-lg border px-4 py-2 text-sm font-medium ${tab === "diagnostic" ? "border-cyan-700 bg-cyan-50 text-cyan-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
-        >
-          Diagnostic clinic assessment
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("verifications")}
-          aria-pressed={tab === "verifications"}
-          className={`rounded-lg border px-4 py-2 text-sm font-medium ${tab === "verifications" ? "border-cyan-700 bg-cyan-50 text-cyan-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
-        >
-          Issued verifications & revocations ({verifications.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("parity")}
-          aria-pressed={tab === "parity"}
-          className={`rounded-lg border px-4 py-2 text-sm font-medium ${tab === "parity" ? "border-cyan-700 bg-cyan-50 text-cyan-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
-        >
-          Graduation parity (shadow)
-        </button>
+        {(
+          [
+            {
+              id: "promote" as const,
+              label: `Promote legacy achievements (${candidates.length})`,
+              help: ACADEMY_HELP.tabPromoteLegacy,
+            },
+            {
+              id: "diagnostic" as const,
+              label: "Diagnostic clinic assessment",
+              help: ACADEMY_HELP.tabDiagnostic,
+            },
+            {
+              id: "verifications" as const,
+              label: `Issued verifications & revocations (${verifications.length})`,
+              help: ACADEMY_HELP.tabVerifications,
+            },
+            {
+              id: "parity" as const,
+              label: "Graduation parity (shadow)",
+              help: ACADEMY_HELP.tabParity,
+            },
+          ]
+        ).map((item) => (
+          <div
+            key={item.id}
+            className={`inline-flex items-center gap-1 rounded-lg border pr-1.5 ${
+              tab === item.id
+                ? "border-cyan-700 bg-cyan-50 text-cyan-900"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setTab(item.id)}
+              aria-pressed={tab === item.id}
+              className="rounded-l-lg px-3.5 py-2 text-sm font-medium"
+            >
+              {item.label}
+            </button>
+            <HelpTip {...item.help} size="xs" />
+          </div>
+        ))}
       </nav>
 
       {tab === "promote" ? (

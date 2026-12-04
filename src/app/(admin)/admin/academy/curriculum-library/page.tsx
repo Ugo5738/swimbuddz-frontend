@@ -5,10 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { CurriculumCompositionPanel } from "@/components/academy/CurriculumCompositionPanel";
+import { CurriculumGuideCard } from "@/components/academy/CurriculumGuideCard";
 import { CurriculumVersionEditor } from "@/components/academy/CurriculumVersionEditor";
 import { Button } from "@/components/ui/Button";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import {
   type CurriculumDefinition,
   type CurriculumKind,
@@ -242,21 +245,30 @@ export default function CurriculumLibraryPage() {
         </p>
       </header>
 
+      <CurriculumGuideCard defaultTab="blocks" />
+
       <nav aria-label="Curriculum content types" className="flex flex-wrap gap-2">
         {curriculumKinds.map((item) => (
-          <button
+          <div
             key={item.id}
-            type="button"
-            aria-pressed={kind === item.id}
-            onClick={() => switchKind(item.id)}
-            className={`rounded-lg border px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+            className={`inline-flex items-center gap-1 rounded-lg border pr-1.5 transition ${
               kind === item.id
                 ? "border-cyan-700 bg-cyan-50 text-cyan-900"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
-            {item.title}
-          </button>
+            <button
+              type="button"
+              aria-pressed={kind === item.id}
+              onClick={() => switchKind(item.id)}
+              className="px-3.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded-l-lg"
+            >
+              {item.title}
+            </button>
+            {ACADEMY_HELP[item.id] && (
+              <HelpTip {...ACADEMY_HELP[item.id]} size="xs" />
+            )}
+          </div>
         ))}
       </nav>
 
@@ -275,8 +287,9 @@ export default function CurriculumLibraryPage() {
             onSubmit={createDefinition}
             className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
           >
-            <h2 className="text-lg font-semibold text-slate-900">
-              Create {kind} definition
+            <h2 className="flex items-center gap-1.5 text-lg font-semibold text-slate-900">
+              <span>Create {kind} definition</span>
+              <HelpTip {...ACADEMY_HELP.stableCode} size="xs" />
             </h2>
             <Input
               label="Title"
@@ -315,28 +328,39 @@ export default function CurriculumLibraryPage() {
               <h2 className="text-lg font-semibold text-slate-900">
                 Library entries ({visibleDefinitions.length})
               </h2>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by track">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by track">
                 {(
                   [
-                    { id: "all", label: "All tracks" },
-                    { id: "beg", label: "Beginner Method" },
-                    { id: "ti", label: "Foundations (F1–A1)" },
-                    { id: "coach", label: "Coach L1" },
+                    { id: "all", label: "All tracks", help: null },
+                    { id: "beg", label: "Beginner Method", help: ACADEMY_HELP.trackBeginner },
+                    { id: "ti", label: "Foundations (F1–A1)", help: ACADEMY_HELP.trackFoundations },
+                    { id: "coach", label: "Coach L1", help: ACADEMY_HELP.trackCoach },
                   ] as const
                 ).map((pill) => (
-                  <button
+                  <span
                     key={pill.id}
-                    type="button"
-                    aria-pressed={trackFilter === pill.id}
-                    onClick={() => setTrackFilter(pill.id)}
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                    className={`inline-flex items-center gap-0.5 rounded-full transition ${
                       trackFilter === pill.id
                         ? "bg-cyan-700 text-white"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    {pill.label}
-                  </button>
+                    <button
+                      type="button"
+                      aria-pressed={trackFilter === pill.id}
+                      onClick={() => setTrackFilter(pill.id)}
+                      className="px-2.5 py-1 text-xs font-medium"
+                    >
+                      {pill.label}
+                    </button>
+                    {pill.help && (
+                      <HelpTip
+                        {...pill.help}
+                        size="xs"
+                        className="pr-1 [&_button]:text-current [&_button]:opacity-80 [&_button]:hover:bg-transparent [&_button]:hover:opacity-100"
+                      />
+                    )}
+                  </span>
                 ))}
               </div>
               <Input
@@ -409,15 +433,18 @@ export default function CurriculumLibraryPage() {
                   </p>
                 </div>
                 {!selected.is_retired && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={saving}
-                    onClick={() => void retireDefinition()}
-                  >
-                    Retire definition
-                  </Button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={saving}
+                      onClick={() => void retireDefinition()}
+                    >
+                      Retire definition
+                    </Button>
+                    <HelpTip {...ACADEMY_HELP.retireDefinition} size="xs" />
+                  </div>
                 )}
               </header>
 
@@ -444,7 +471,10 @@ export default function CurriculumLibraryPage() {
               />
 
               <div className="space-y-3">
-                <h3 className="text-base font-semibold text-slate-900">Versions</h3>
+                <h3 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
+                  <span>Versions</span>
+                  <HelpTip {...ACADEMY_HELP.draftVsPublished} size="xs" />
+                </h3>
                 {versionLoading ? (
                   <p role="status" className="text-sm text-slate-500">
                     Loading versions...

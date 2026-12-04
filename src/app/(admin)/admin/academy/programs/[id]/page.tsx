@@ -3,6 +3,7 @@
 import { AddMilestoneModal } from "@/components/academy/AddMilestoneModal";
 import { V2CurriculumView } from "@/components/academy/V2CurriculumView";
 import { Card } from "@/components/ui/Card";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { LoadingPage } from "@/components/ui/LoadingSpinner";
 import { Markdown } from "@/components/ui/Markdown";
 import { useMediaUrls } from "@/hooks/useMediaUrl";
@@ -11,6 +12,7 @@ import {
   CurriculumLibraryApi,
   type ProgramV2Syllabus,
 } from "@/lib/academy/curriculum-library";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -127,21 +129,24 @@ export default function ProgramDetailsPage() {
           </div>
           <h1 className="text-3xl font-bold text-slate-900">{program.name}</h1>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={handleTogglePublish}
-            disabled={publishLoading}
-            className={`rounded px-4 py-2 text-sm font-medium border ${program.is_published
-                ? "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
-                : "bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
-              } disabled:opacity-50`}
-          >
-            {publishLoading
-              ? "Loading..."
-              : program.is_published
-                ? "Unpublish"
-                : "Publish"}
-          </button>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-1">
+            <button
+              onClick={handleTogglePublish}
+              disabled={publishLoading}
+              className={`rounded px-4 py-2 text-sm font-medium border ${program.is_published
+                  ? "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
+                  : "bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
+                } disabled:opacity-50`}
+            >
+              {publishLoading
+                ? "Loading..."
+                : program.is_published
+                  ? "Unpublish"
+                  : "Publish"}
+            </button>
+            <HelpTip {...ACADEMY_HELP.programPublished} size="xs" />
+          </div>
           <button
             onClick={() => router.push(`/admin/academy/programs/${id}/edit`)}
             className="rounded bg-white px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 hover:bg-slate-50"
@@ -214,8 +219,9 @@ export default function ProgramDetailsPage() {
           {/* Curriculum Section - Improved */}
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Curriculum
+              <h2 className="flex items-center gap-1.5 text-lg font-semibold text-slate-900">
+                <span>Curriculum</span>
+                <HelpTip {...ACADEMY_HELP.v2VsLegacyCurriculum} size="xs" />
               </h2>
               <div className="flex flex-wrap items-center gap-3">
                 <button

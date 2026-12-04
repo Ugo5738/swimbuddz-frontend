@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/Button";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { Input } from "@/components/ui/Input";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import {
   type CurriculumDefinition,
   CurriculumLibraryApi,
@@ -90,8 +92,9 @@ export function MilestoneRemedialDrillsPanel({
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 p-4">
       <div>
-        <h3 className="text-base font-semibold text-slate-900">
-          Recommended TI remedial drills
+        <h3 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
+          <span>Recommended remedial drills</span>
+          <HelpTip {...ACADEMY_HELP.remedialDrills} size="xs" />
         </h3>
         <p className="text-xs text-slate-500">
           Automatically surfaced to learners and coaches when this milestone is not yet verified.

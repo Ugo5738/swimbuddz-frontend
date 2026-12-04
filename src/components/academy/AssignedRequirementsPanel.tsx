@@ -1,5 +1,7 @@
 "use client";
 
+import { HelpTip } from "@/components/ui/HelpTip";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import type {
   CohortAssignments,
   ProgramAssignments,
@@ -27,8 +29,9 @@ export function AssignedRequirementsPanel({
   return (
     <section className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-        <h2 className="text-base font-semibold text-slate-900">
-          Current programme defaults
+        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
+          <span>Current programme defaults</span>
+          <HelpTip {...ACADEMY_HELP.programmeDefaults} size="xs" />
         </h2>
         <p className="text-xs text-slate-500">
           Removing a default affects unfrozen cohorts only; already-frozen cohorts
@@ -97,8 +100,9 @@ export function AssignedRequirementsPanel({
       </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-        <h2 className="text-base font-semibold text-slate-900">
-          Cohort-specific overrides
+        <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
+          <span>Cohort-specific overrides</span>
+          <HelpTip {...ACADEMY_HELP.cohortOverrides} size="xs" />
         </h2>
         {!cohortId ? (
           <p className="text-xs text-slate-500">Select a cohort above.</p>
