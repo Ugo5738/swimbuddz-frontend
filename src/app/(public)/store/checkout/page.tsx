@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/Card";
 import { LoadingCard } from "@/components/ui/LoadingCard";
 import { apiGet, apiPost } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { usePaymentChargeEstimate } from "@/lib/paymentCharges";
 import { useStoreCart } from "@/lib/storeCart";
 import { ArrowLeft, CreditCard, MapPin, Package, Truck } from "lucide-react";
 import Link from "next/link";
@@ -209,6 +210,32 @@ export default function StoreCheckoutPage() {
       (buyNowSelection ? false : cart?.items?.some((item) => item.requires_size_chart_ack))
   );
 
+  const creditBalance = storeCredit?.balance_ngn || 0;
+  const creditToApply = checkoutCart && useStoreCredit ? Math.min(creditBalance, checkoutCart.total_ngn) : 0;
+  const afterCredit = checkoutCart ? Math.max(0, checkoutCart.total_ngn - creditToApply) : 0;
+
+  // Partial Bubbles calculations
+  const maxBubbles = walletBalance ?? 0;
+  const maxBubblesNeeded = Math.floor(afterCredit / 100); // ₦100 = exactly 1 Bubble
+  const effectiveBubbles =
+    paymentMethod === "manual_transfer"
+      ? 0
+      : Math.min(bubblesToApply, maxBubbles, maxBubblesNeeded);
+  const bubblesValueNgn = effectiveBubbles * 100;
+  const paystackAmount = Math.max(0, afterCredit - bubblesValueNgn);
+
+  const chargeEstimate = usePaymentChargeEstimate({
+    purpose: "store_order",
+    paymentMethod,
+    subtotalKobo: Math.round(paystackAmount * 100),
+    enabled: Boolean(checkoutCart && checkoutCart.items.length > 0 && paystackAmount > 0),
+  });
+  const totalPayableNgn = paystackAmount > 0 ? chargeEstimate.totalNgn : 0;
+  const formatStoreNaira = (val: number) =>
+    Math.round(val * 100) % 100 === 0
+      ? `₦${val.toLocaleString()}`
+      : `₦${val.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   useEffect(() => {
     if (locations.data?.length)
       setSelectedLocationId((current) => current || locations.data![0].id);
@@ -335,20 +362,6 @@ export default function StoreCheckoutPage() {
       </div>
     );
   }
-
-  const creditBalance = storeCredit?.balance_ngn || 0;
-  const creditToApply = useStoreCredit ? Math.min(creditBalance, checkoutCart.total_ngn) : 0;
-  const afterCredit = Math.max(0, checkoutCart.total_ngn - creditToApply);
-
-  // Partial Bubbles calculations
-  const maxBubbles = walletBalance ?? 0;
-  const maxBubblesNeeded = Math.floor(afterCredit / 100); // ₦100 = exactly 1 Bubble
-  const effectiveBubbles =
-    paymentMethod === "manual_transfer"
-      ? 0
-      : Math.min(bubblesToApply, maxBubbles, maxBubblesNeeded);
-  const bubblesValueNgn = effectiveBubbles * 100;
-  const paystackAmount = Math.max(0, afterCredit - bubblesValueNgn);
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
@@ -614,12 +627,20 @@ export default function StoreCheckoutPage() {
                 </div>
               )}
 
+              {/* Payment processing charges (Paystack only) */}
+              {chargeEstimate.additionalCharges.map((charge, idx) => (
+                <div key={idx} className="flex justify-between text-slate-600">
+                  <span>{charge.label}</span>
+                  <span>{formatStoreNaira(charge.amount_kobo / 100)}</span>
+                </div>
+              ))}
+
               <div className="pt-3 border-t border-slate-200 flex justify-between text-base font-semibold">
                 <span className="text-slate-900">Total</span>
                 <span className="text-cyan-600">
                   {paystackAmount <= 0
                     ? `${effectiveBubbles} 🫧`
-                    : `₦${paystackAmount.toLocaleString()}`}
+                    : formatStoreNaira(totalPayableNgn)}
                 </span>
               </div>
             </div>
@@ -631,6 +652,7 @@ export default function StoreCheckoutPage() {
                   value={paymentMethod}
                   onChange={setPaymentMethod}
                   disabled={processing}
+                  onlineProcessingFeeKobo={chargeEstimate.paystackFeeKobo}
                 />
                 {paymentMethod !== "manual_transfer" && walletBalance !== null && maxBubbles > 0 && (
                   <BubblesSlider
@@ -680,8 +702,8 @@ export default function StoreCheckoutPage() {
                     : paymentMethod === "manual_transfer"
                       ? "Continue to bank transfer"
                       : effectiveBubbles > 0
-                        ? `Pay ₦${paystackAmount.toLocaleString()} + ${effectiveBubbles} 🫧`
-                        : `Pay ₦${paystackAmount.toLocaleString()}`}
+                        ? `Pay ${formatStoreNaira(totalPayableNgn)} + ${effectiveBubbles} 🫧`
+                        : `Pay ${formatStoreNaira(totalPayableNgn)}`}
                 </span>
               )}
             </Button>

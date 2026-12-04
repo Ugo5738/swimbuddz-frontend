@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { LoadingPage } from "@/components/ui/LoadingSpinner";
 import { supabase } from "@/lib/auth";
+import { usePaymentChargeEstimate } from "@/lib/paymentCharges";
+import { formatCurrency } from "@/lib/upgradeContext";
 import {
   type FoundingStats,
   type FoundingStatus,
@@ -38,6 +40,13 @@ export default function FoundingMembersClient() {
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("paystack");
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const foundingPriceNgn = stats?.price_ngn ?? 20000;
+  const chargeEstimate = usePaymentChargeEstimate({
+    purpose: "strokelab_founding",
+    paymentMethod,
+    subtotalKobo: Math.round(foundingPriceNgn * 100),
+    enabled: Boolean(!status?.is_founding_member && !stats?.is_sold_out),
+  });
 
   const loadStats = useCallback(async () => {
     try {
@@ -186,7 +195,26 @@ export default function FoundingMembersClient() {
                 value={paymentMethod}
                 onChange={setPaymentMethod}
                 disabled={busy || verifying}
+                onlineProcessingFeeKobo={chargeEstimate.paystackFeeKobo}
               />
+              {chargeEstimate.additionalCharges.length > 0 && (
+                <div className="space-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  <div className="flex justify-between">
+                    <span>Founding membership</span>
+                    <span>{formatCurrency(foundingPriceNgn)}</span>
+                  </div>
+                  {chargeEstimate.additionalCharges.map((charge, idx) => (
+                    <div key={idx} className="flex justify-between">
+                      <span>{charge.label}</span>
+                      <span>{formatCurrency(charge.amount_kobo / 100)}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold text-slate-900">
+                    <span>Total</span>
+                    <span>{formatCurrency(chargeEstimate.totalNgn)}</span>
+                  </div>
+                </div>
+              )}
               <Button
                 variant="primary"
                 size="lg"
@@ -196,7 +224,9 @@ export default function FoundingMembersClient() {
                 {busy
                   ? "Opening payment…"
                   : authEmail
-                    ? "Claim my spot · ₦20,000"
+                    ? paymentMethod === "manual_transfer"
+                      ? `Continue to bank transfer · ${formatCurrency(chargeEstimate.totalNgn)}`
+                      : `Claim my spot · ${formatCurrency(chargeEstimate.totalNgn)}`
                     : "Sign in to claim"}
               </Button>
             </div>

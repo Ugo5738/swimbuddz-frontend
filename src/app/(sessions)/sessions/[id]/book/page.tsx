@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/Card";
 import { LoadingCard } from "@/components/ui/LoadingCard";
 import { apiGet, apiPost } from "@/lib/api";
 import { getCurrentAccessToken } from "@/lib/auth";
+import { usePaymentChargeEstimate } from "@/lib/paymentCharges";
 import { getSession, SessionType, type RideShareArea, type Session } from "@/lib/sessions";
 import { getPaidMembershipTier } from "@/lib/tiers";
 import Link from "next/link";
@@ -36,13 +37,15 @@ import { TierGate } from "./_components/TierGate";
 // Helpers & types
 // ---------------------------------------------------------------------------
 
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat("en-NG", {
+const formatCurrency = (amount: number) => {
+  const hasKobo = Math.round(amount * 100) % 100 !== 0;
+  return new Intl.NumberFormat("en-NG", {
     style: "currency",
     currency: "NGN",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: hasKobo ? 2 : 0,
+    maximumFractionDigits: hasKobo ? 2 : 0,
   }).format(amount);
+};
 
 interface RideConfig {
   id: string;
@@ -192,6 +195,15 @@ export default function SessionBookPage({ params }: { params: { id: string } }) 
       ? 0
       : Math.min(bubblesToApply, walletBalance ?? 0, Math.floor(total / 100));
   const paystackAmount = Math.max(0, total - effectiveBubbles * 100);
+  const chargeEstimate = usePaymentChargeEstimate({
+    purpose: isRideOnlyFlow ? "ride_share" : "session_booking",
+    paymentMethod,
+    subtotalKobo: Math.round(total * 100),
+    bubblesToApply: effectiveBubbles,
+    enabled: Boolean(session && total > 0),
+  });
+  const payableCashAmount =
+    paystackAmount > 0 ? chargeEstimate.totalNgn : 0;
   const payWithBubbles = effectiveBubbles > 0;
   const requiresClubStandardsAcknowledgement =
     !isRideOnlyFlow && session?.session_type === SessionType.CLUB;
@@ -778,12 +790,14 @@ export default function SessionBookPage({ params }: { params: { id: string } }) 
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-slate-900">
                     {paystackAmount > 0
-                      ? `${formatCurrency(paystackAmount)} via ${paymentMethod === "manual_transfer" ? "bank transfer" : "Paystack"}`
+                      ? `${formatCurrency(payableCashAmount)} via ${paymentMethod === "manual_transfer" ? "bank transfer" : "Paystack"}`
                       : "No card payment needed"}
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {paystackAmount > 0
-                      ? "Card, bank transfer, or USSD"
+                      ? paymentMethod === "manual_transfer"
+                        ? "Manual bank transfer with receipt verification"
+                        : "Card, bank transfer, or USSD"
                       : "Bubbles cover the full amount"}
                   </p>
                 </div>
@@ -793,6 +807,7 @@ export default function SessionBookPage({ params }: { params: { id: string } }) 
                 value={paymentMethod}
                 onChange={setPaymentMethod}
                 disabled={processing}
+                onlineProcessingFeeKobo={chargeEstimate.paystackFeeKobo}
               />
               {paymentMethod === "paystack" && walletBalance !== null && walletBalance > 0 && (
                 <BubblesSlider
@@ -840,7 +855,9 @@ export default function SessionBookPage({ params }: { params: { id: string } }) 
               payWithBubbles={payWithBubbles}
               bubblesNeeded={bubblesNeeded}
               effectiveBubbles={effectiveBubbles}
-              paystackAmount={paystackAmount}
+              paystackAmount={payableCashAmount}
+              additionalCharges={chargeEstimate.additionalCharges}
+              paymentMethod={paymentMethod}
               isRideOnlyFlow={isRideOnlyFlow}
               formatCurrency={formatCurrency}
               onDiscountInputChange={setDiscountInput}
@@ -872,7 +889,9 @@ export default function SessionBookPage({ params }: { params: { id: string } }) 
               payWithBubbles={payWithBubbles}
               bubblesNeeded={bubblesNeeded}
               effectiveBubbles={effectiveBubbles}
-              paystackAmount={paystackAmount}
+              paystackAmount={payableCashAmount}
+              additionalCharges={chargeEstimate.additionalCharges}
+              paymentMethod={paymentMethod}
               isRideOnlyFlow={isRideOnlyFlow}
               formatCurrency={formatCurrency}
               onDiscountInputChange={setDiscountInput}
@@ -896,7 +915,7 @@ export default function SessionBookPage({ params }: { params: { id: string } }) 
         payWithBubbles={payWithBubbles}
         bubblesNeeded={bubblesNeeded}
         effectiveBubbles={effectiveBubbles}
-        paystackAmount={paystackAmount}
+        paystackAmount={payableCashAmount}
         processing={processing}
         disabled={payDisabled}
         formatCurrency={formatCurrency}

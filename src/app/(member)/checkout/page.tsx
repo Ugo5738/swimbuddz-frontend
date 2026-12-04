@@ -116,6 +116,7 @@ function CheckoutContent() {
   const [paymentMethod, setPaymentMethod] = useState<"paystack" | "manual_transfer">(
     searchParams.get("payment_method") === "manual_transfer" ? "manual_transfer" : "paystack"
   );
+  const [seenOnlineProcessingFee, setSeenOnlineProcessingFee] = useState(false);
 
   // Installment billing mode — "full" or "installments"
   // Only relevant when purpose === "academy_cohort" and cohort.installment_plan_enabled
@@ -496,6 +497,16 @@ function CheckoutContent() {
     !!clubApplicationId &&
     clubQuote?.components.club_payment_mode === "transition_per_session";
   const nothingDue = isTransition && total === 0 && appliedBubbles === 0;
+
+  const activeQuoteFeeKobo =
+    (productQuote?.additional_charges_total_kobo ?? 0) ||
+    (experienceQuote?.additional_charges_total_kobo ?? 0);
+  useEffect(() => {
+    if (paymentMethod === "paystack" && activeQuoteFeeKobo > 0) {
+      setSeenOnlineProcessingFee(true);
+    }
+  }, [paymentMethod, activeQuoteFeeKobo]);
+  const showBankTransferNoFeeHint = seenOnlineProcessingFee || activeQuoteFeeKobo > 0;
 
   const installmentsEnabled = !!academyQuotes?.installments;
   const installmentPreview = academyQuotes?.key === academyQuoteKey && academyQuotes.installments ? {
@@ -1069,6 +1080,11 @@ function CheckoutContent() {
               <span className="text-sm text-slate-500">Manual transfer with proof</span>
             </label>
           </div>
+          {showBankTransferNoFeeHint && (
+            <p className="mt-2 text-[11px] text-slate-400">
+              Online payments include a processing fee · Bank transfer has no extra charge.
+            </p>
+          )}
 
           {/* Bank Transfer Details */}
           {paymentMethod === "manual_transfer" && (

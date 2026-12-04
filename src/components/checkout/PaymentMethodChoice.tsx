@@ -7,10 +7,13 @@ export function PaymentMethodChoice({
   value,
   onChange,
   disabled = false,
+  onlineProcessingFeeKobo = 0,
 }: {
   value: CheckoutPaymentMethod;
   onChange: (method: CheckoutPaymentMethod) => void;
   disabled?: boolean;
+  /** When > 0, renders a subtle caption noting bank transfers carry no extra fee. */
+  onlineProcessingFeeKobo?: number;
 }) {
   const name = useId();
   return (
@@ -37,6 +40,11 @@ export function PaymentMethodChoice({
           </label>
         ))}
       </div>
+      {onlineProcessingFeeKobo > 0 && (
+        <p className="text-[11px] text-slate-400">
+          Online payments include a processing fee · Bank transfer has no extra charge.
+        </p>
+      )}
       {value === "manual_transfer" && (
         <p className="text-sm text-amber-800">
           Bank details and receipt upload are on the next screen. Your order remains
