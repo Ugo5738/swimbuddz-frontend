@@ -1,8 +1,11 @@
 "use client";
 
+import { CurriculumGuideCard } from "@/components/academy/CurriculumGuideCard";
 import { Card } from "@/components/ui/Card";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { LoadingPage } from "@/components/ui/LoadingSpinner";
 import { AcademyApi, Cohort, Program } from "@/lib/academy";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -75,7 +78,7 @@ export default function AdminAcademyPage() {
         </div>
 
         {/* Action Buttons - Horizontal scroll on mobile */}
-        <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleTransitionCohortStatuses}
             disabled={transitioningStatuses}
@@ -84,24 +87,33 @@ export default function AdminAcademyPage() {
           >
             {transitioningStatuses ? "..." : "⚡ Update Cohort Statuses"}
           </button>
-          <button
-            onClick={() => router.push("/admin/academy/curriculum-library")}
-            className="flex-shrink-0 rounded-lg border border-cyan-300 bg-white px-3 py-2 text-xs md:text-sm font-medium text-cyan-800 hover:bg-cyan-50 whitespace-nowrap"
-          >
-            Curriculum Library
-          </button>
-          <button
-            onClick={() => router.push("/admin/academy/requirements")}
-            className="flex-shrink-0 rounded-lg border border-cyan-300 bg-white px-3 py-2 text-xs md:text-sm font-medium text-cyan-800 hover:bg-cyan-50 whitespace-nowrap"
-          >
-            Programme Requirements
-          </button>
-          <button
-            onClick={() => router.push("/admin/academy/competencies")}
-            className="flex-shrink-0 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs md:text-sm font-medium text-emerald-800 hover:bg-emerald-50 whitespace-nowrap"
-          >
-            Competency Verification
-          </button>
+          <div className="inline-flex flex-shrink-0 items-center gap-1 rounded-lg border border-cyan-300 bg-white pr-1.5">
+            <button
+              onClick={() => router.push("/admin/academy/curriculum-library")}
+              className="px-3 py-2 text-xs md:text-sm font-medium text-cyan-800 hover:bg-cyan-50 rounded-l-lg whitespace-nowrap"
+            >
+              Curriculum Library
+            </button>
+            <HelpTip {...ACADEMY_HELP.navCurriculumLibrary} size="xs" />
+          </div>
+          <div className="inline-flex flex-shrink-0 items-center gap-1 rounded-lg border border-cyan-300 bg-white pr-1.5">
+            <button
+              onClick={() => router.push("/admin/academy/requirements")}
+              className="px-3 py-2 text-xs md:text-sm font-medium text-cyan-800 hover:bg-cyan-50 rounded-l-lg whitespace-nowrap"
+            >
+              Programme Requirements
+            </button>
+            <HelpTip {...ACADEMY_HELP.navProgrammeRequirements} size="xs" />
+          </div>
+          <div className="inline-flex flex-shrink-0 items-center gap-1 rounded-lg border border-emerald-300 bg-white pr-1.5">
+            <button
+              onClick={() => router.push("/admin/academy/competencies")}
+              className="px-3 py-2 text-xs md:text-sm font-medium text-emerald-800 hover:bg-emerald-50 rounded-l-lg whitespace-nowrap"
+            >
+              Competency Verification
+            </button>
+            <HelpTip {...ACADEMY_HELP.navCompetencyVerification} size="xs" />
+          </div>
           <button
             onClick={() => router.push("/admin/academy/programs/new")}
             className="flex-shrink-0 rounded-lg bg-cyan-600 px-3 py-2 text-xs md:text-sm font-medium text-white hover:bg-cyan-700 whitespace-nowrap"
@@ -116,6 +128,8 @@ export default function AdminAcademyPage() {
           </button>
         </div>
       </header>
+
+      <CurriculumGuideCard defaultTab="workflow" />
 
       {/* Content Grid - Stack on mobile */}
       <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
@@ -147,9 +161,20 @@ export default function AdminAcademyPage() {
                         {program.description || "No description"}
                       </p>
                     </div>
-                    <span className="flex-shrink-0 text-xs font-medium uppercase text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                      {program.level}
-                    </span>
+                    <div className="flex flex-shrink-0 items-center gap-1.5">
+                      <span
+                        className={`text-xs font-medium px-2 py-0.5 rounded ${
+                          program.is_published
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        {program.is_published ? "Published" : "Draft"}
+                      </span>
+                      <span className="text-xs font-medium uppercase text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                        {program.level}
+                      </span>
+                    </div>
                   </div>
                   <div className="text-xs text-slate-500 mt-2">
                     {program.duration_weeks} weeks

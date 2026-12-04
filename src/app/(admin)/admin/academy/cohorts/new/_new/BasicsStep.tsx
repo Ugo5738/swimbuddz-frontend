@@ -2,9 +2,11 @@
 
 import { CoachPicker } from "@/components/admin/CoachPicker";
 import { PoolPicker } from "@/components/admin/PoolPicker";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { CohortStatus, CohortType, LocationType, type Program } from "@/lib/academy";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 
 import type { CohortFormData, RideArea } from "../types";
 import { InstallmentPlanField } from "./InstallmentPlanField";
@@ -85,19 +87,26 @@ export function BasicsStep({ selectedProgram, formData, rideAreas, onChange }: P
             })
           }
         />
-        <Select
-          label="Status"
-          value={formData.status}
-          onChange={(e) =>
-            onChange({
-              ...formData,
-              status: e.target.value as CohortStatus,
-            })
-          }
-        >
-          <option value={CohortStatus.OPEN}>Open for Enrollment</option>
-          <option value={CohortStatus.ACTIVE}>Active (In Progress)</option>
-        </Select>
+        <div>
+          <div className="mb-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+            <span>Status</span>
+            <HelpTip {...ACADEMY_HELP.cohortStatus} size="xs" />
+          </div>
+          <Select
+            label="Status"
+            hideLabel
+            value={formData.status}
+            onChange={(e) =>
+              onChange({
+                ...formData,
+                status: e.target.value as CohortStatus,
+              })
+            }
+          >
+            <option value={CohortStatus.OPEN}>Open for Enrollment</option>
+            <option value={CohortStatus.ACTIVE}>Active (In Progress)</option>
+          </Select>
+        </div>
       </div>
 
       <div className="border-t pt-4 mt-4">
@@ -219,25 +228,28 @@ export function BasicsStep({ selectedProgram, formData, rideAreas, onChange }: P
         ) : null}
       </div>
 
-      <label className="flex items-center gap-2 mt-2">
-        <input
-          type="checkbox"
-          checked={formData.require_approval}
-          onChange={(e) =>
-            onChange({
-              ...formData,
-              require_approval: e.target.checked,
-            })
-          }
-          className="rounded border-slate-300"
-        />
-        <div>
-          <span className="text-sm text-slate-700">Require admin approval</span>
-          <p className="text-xs text-slate-500">
-            If enabled, enrollments stay pending even after payment until manually approved
-          </p>
-        </div>
-      </label>
+      <div className="mt-2 flex items-start gap-2">
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            checked={formData.require_approval}
+            onChange={(e) =>
+              onChange({
+                ...formData,
+                require_approval: e.target.checked,
+              })
+            }
+            className="mt-1 rounded border-slate-300"
+          />
+          <div>
+            <span className="text-sm text-slate-700">Require admin approval</span>
+            <p className="text-xs text-slate-500">
+              If enabled, enrollments stay pending even after payment until manually approved
+            </p>
+          </div>
+        </label>
+        <HelpTip {...ACADEMY_HELP.cohortApproval} size="xs" className="mt-0.5" />
+      </div>
 
       <div className="border-t pt-4 mt-4">
         <h3 className="font-semibold text-slate-900 mb-3">Pricing</h3>

@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { Input } from "@/components/ui/Input";
 import { MediaInput } from "@/components/ui/MediaInput";
 import { Select } from "@/components/ui/Select";
@@ -14,6 +15,7 @@ import {
   RequiredEvidence,
   type Skill,
 } from "@/lib/academy";
+import { ACADEMY_HELP } from "@/lib/academy/help-copy";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -432,23 +434,30 @@ export default function NewProgramPage() {
               />
             </div>
 
-            <Select
-              label="Annual SwimBuddz Membership policy"
-              value={formData.membership_policy}
-              onChange={(event) =>
-                setFormData({
-                  ...formData,
-                  membership_policy: event.target.value as
-                    | "open"
-                    | "active_required"
-                    | "included",
-                })
-              }
-            >
-              <option value="open">Open — Academy can be purchased without membership</option>
-              <option value="active_required">Required — add ₦20,000 when membership is due</option>
-              <option value="included">Included — published Academy price includes membership</option>
-            </Select>
+            <div>
+              <div className="mb-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                <span>Annual SwimBuddz Membership policy</span>
+                <HelpTip {...ACADEMY_HELP.membershipPolicy} size="xs" />
+              </div>
+              <Select
+                label="Annual SwimBuddz Membership policy"
+                hideLabel
+                value={formData.membership_policy}
+                onChange={(event) =>
+                  setFormData({
+                    ...formData,
+                    membership_policy: event.target.value as
+                      | "open"
+                      | "active_required"
+                      | "included",
+                  })
+                }
+              >
+                <option value="open">Open — Academy can be purchased without membership</option>
+                <option value="active_required">Required — add ₦20,000 when membership is due</option>
+                <option value="included">Included — published Academy price includes membership</option>
+              </Select>
+            </div>
 
             <div className="grid grid-cols-2 gap-4">
               <Input
@@ -546,14 +555,24 @@ export default function NewProgramPage() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-semibold text-slate-900">Curriculum</h2>
+                <h2 className="flex items-center gap-1.5 text-xl font-semibold text-slate-900">
+                  <span>Curriculum (Legacy Weekly Builder — Optional)</span>
+                  <HelpTip {...ACADEMY_HELP.v2VsLegacyCurriculum} size="xs" />
+                </h2>
                 <p className="text-sm text-slate-600">
-                  Define weekly themes, objectives, lessons, and skills
+                  Leave blank if you plan to stack reusable V2 Modules (Beginner Method, Foundations, or Coach L1) right after creating this draft.
                 </p>
               </div>
               <Button variant="outline" onClick={addWeek}>
                 + Add Week
               </Button>
+            </div>
+
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-900">
+              <strong>Using V2 Curriculum Modules?</strong> Skip straight to{" "}
+              <strong>Next →</strong>, save this Programme as a <strong>Draft</strong>, then
+              click <strong>Stack V2 Modules &amp; Requirements</strong> on the next screen to
+              attach reusable modules in any order.
             </div>
 
             {/* Skills info banner */}
@@ -797,7 +816,15 @@ export default function NewProgramPage() {
 
         {step === "review" && (
           <div className="space-y-6">
-            <h2 className="text-xl font-semibold text-slate-900">Review & Create</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-1.5 text-xl font-semibold text-slate-900">
+                <span>Review &amp; Create</span>
+                <HelpTip {...ACADEMY_HELP.programPublished} size="xs" />
+              </h2>
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                Saves as Draft first
+              </span>
+            </div>
 
             <div className="space-y-4">
               <div className="border rounded-lg p-4">
