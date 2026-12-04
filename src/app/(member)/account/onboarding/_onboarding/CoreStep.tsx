@@ -36,6 +36,23 @@ type Props = {
   timeZoneAutoDetected?: boolean;
 };
 
+export const MIN_DATE_OF_BIRTH = "1900-01-01";
+const MIN_MEMBER_AGE_YEARS = 3;
+
+export function getMaxDateOfBirth(): string {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - MIN_MEMBER_AGE_YEARS);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function isValidDateOfBirth(value: string): boolean {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return value >= MIN_DATE_OF_BIRTH && value <= getMaxDateOfBirth();
+}
+
 export function CoreStep({
   coreForm,
   setCoreForm,
@@ -240,19 +257,29 @@ export function CoreStep({
           <option value="female">Female</option>
         </Select>
 
-        <Input
-          label="Date of birth"
-          name="dateOfBirth"
-          type="date"
-          value={coreForm.dateOfBirth}
-          onChange={(e) =>
-            setCoreForm((prev) => ({
-              ...prev,
-              dateOfBirth: e.target.value,
-            }))
-          }
-          required
-        />
+        <div>
+          <Input
+            label="Date of birth"
+            name="dateOfBirth"
+            type="date"
+            min={MIN_DATE_OF_BIRTH}
+            max={getMaxDateOfBirth()}
+            value={coreForm.dateOfBirth}
+            onChange={(e) =>
+              setCoreForm((prev) => ({
+                ...prev,
+                dateOfBirth: e.target.value,
+              }))
+            }
+            required
+          />
+          {coreForm.dateOfBirth && !isValidDateOfBirth(coreForm.dateOfBirth) && (
+            <p className="mt-1 text-xs text-rose-600">
+              Please enter your actual birth date (year must be {MIN_DATE_OF_BIRTH.slice(0, 4)}–
+              {getMaxDateOfBirth().slice(0, 4)}).
+            </p>
+          )}
+        </div>
       </div>
 
       <TimezoneCombobox

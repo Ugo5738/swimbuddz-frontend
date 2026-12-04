@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useApi } from "@/hooks/useApi";
 import { apiPost } from "@/lib/api";
+import { usePaymentChargeEstimate } from "@/lib/paymentCharges";
 import { productCheckoutAttempt } from "@/lib/productCheckoutAttempt";
 import { formatCurrency } from "@/lib/upgradeContext";
 import { BubblesSlider, BUBBLES_TO_NGN_RATE } from "@/components/checkout/BubblesSlider";
@@ -59,6 +60,14 @@ export default function SessionSettlementPage({ params }: { params: { bookingId:
   const total = (booking.data?.fee_amount_kobo ?? 0) / 100;
   const applied = method === "paystack" ? Math.min(bubbles, balance, Math.floor(total / BUBBLES_TO_NGN_RATE)) : 0;
   const remainder = total - applied * BUBBLES_TO_NGN_RATE;
+  const chargeEstimate = usePaymentChargeEstimate({
+    purpose: "session_booking",
+    paymentMethod: method,
+    subtotalKobo: booking.data?.fee_amount_kobo ?? 0,
+    bubblesToApply: applied,
+    enabled: Boolean(booking.data && !openPaymentState.data?.open_payment && total > 0),
+  });
+  const payableRemainder = remainder > 0 ? chargeEstimate.totalNgn : 0;
 
   // Refresh open payment & booking state when user navigates back from external Paystack checkout (including iOS Safari bfcache).
   useEffect(() => {
@@ -232,14 +241,28 @@ export default function SessionSettlementPage({ params }: { params: { bookingId:
       </div>
     ) : (
       <fieldset disabled={busy || switching} className="space-y-5">
-        <PaymentMethodChoice value={method} onChange={(next) => { setMethod(next); setBubbles(0); }} />
+        <PaymentMethodChoice
+          value={method}
+          onChange={(next) => { setMethod(next); setBubbles(0); }}
+          onlineProcessingFeeKobo={chargeEstimate.paystackFeeKobo}
+        />
         {method === "paystack" && <>
           {wallet.loading && <p>Loading your Bubbles balance…</p>}
           {wallet.error && <p className="text-sm">Bubbles balance is unavailable. You can still pay the full amount online.</p>}
           <BubblesSlider amountDueNgn={total} walletBalance={balance} bubblesToApply={applied} onChange={setBubbles} />
         </>}
-        <p aria-live="polite">{applied > 0 && `${applied} Bubbles + `}{formatCurrency(remainder)} {method === "manual_transfer" ? "by bank transfer" : "online"}</p>
-        <Button onClick={pay} disabled={busy} className="w-full">{busy ? "Processing…" : remainder === 0 ? "Settle with Bubbles" : method === "manual_transfer" ? "Continue to bank transfer" : `Pay ${formatCurrency(remainder)} online`}</Button>
+        {chargeEstimate.additionalCharges.length > 0 && (
+          <div className="space-y-1 text-sm text-slate-600">
+            {chargeEstimate.additionalCharges.map((charge, idx) => (
+              <p key={idx} className="flex justify-between">
+                <span>{charge.label}</span>
+                <span>{formatCurrency(charge.amount_kobo / 100)}</span>
+              </p>
+            ))}
+          </div>
+        )}
+        <p aria-live="polite">{applied > 0 && `${applied} Bubbles + `}{formatCurrency(payableRemainder)} {method === "manual_transfer" ? "by bank transfer" : "online"}</p>
+        <Button onClick={pay} disabled={busy} className="w-full">{busy ? "Processing…" : remainder === 0 ? "Settle with Bubbles" : method === "manual_transfer" ? "Continue to bank transfer" : `Pay ${formatCurrency(payableRemainder)} online`}</Button>
       </fieldset>
     )}
   </Card>;

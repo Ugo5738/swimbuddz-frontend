@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { CoreStep } from "./_onboarding/CoreStep";
+import { CoreStep, isValidDateOfBirth } from "./_onboarding/CoreStep";
 import { ProgressHeader } from "./_onboarding/ProgressHeader";
 import { ReviewStep } from "./_onboarding/ReviewStep";
 import { useOnboardingDraft } from "./_onboarding/useOnboardingDraft";
@@ -278,7 +278,7 @@ export default function DashboardOnboardingPage() {
       coreForm.state &&
       coreForm.city &&
       coreForm.gender &&
-      coreForm.dateOfBirth &&
+      isValidDateOfBirth(coreForm.dateOfBirth) &&
       (coreForm.profilePhotoMediaId || coreForm.profilePhotoUrl) &&
       coreForm.timeZone
   );

@@ -69,7 +69,7 @@ export function MobileStickyBar({
                     ? `Pay ${effectiveBubbles} 🫧`
                     : payWithBubbles
                       ? `Pay ${bubblesNeeded} 🫧`
-                      : `Pay ${formatCurrency(total)}`}
+                      : `Pay ${formatCurrency(typeof paystackAmount === "number" ? paystackAmount : total)}`}
             </span>
           )}
         </Button>

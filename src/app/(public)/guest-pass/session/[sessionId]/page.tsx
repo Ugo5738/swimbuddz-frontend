@@ -12,6 +12,7 @@ import { LoadingCard } from "@/components/ui/LoadingCard";
 import { useApi } from "@/hooks/useApi";
 import { useGuestCapability } from "@/hooks/useGuestCapability";
 import { createGuestPass, GuestPassOffer, trackGuestLink } from "@/lib/guestPasses";
+import { usePaymentChargeEstimate } from "@/lib/paymentCharges";
 import { formatCurrency } from "@/lib/upgradeContext";
 import { Calendar, MapPin, ShieldCheck, Waves } from "lucide-react";
 import Link from "next/link";
@@ -61,6 +62,14 @@ export default function GuestPassBookingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("paystack");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const guestFeeKobo = offer.data?.guest_fee_kobo ?? 0;
+  const chargeEstimate = usePaymentChargeEstimate({
+    purpose: "guest_pass",
+    paymentMethod,
+    subtotalKobo: guestFeeKobo,
+    enabled: guestFeeKobo > 0,
+  });
+  const todayIso = new Date().toISOString().split("T")[0];
 
   const update = (key: keyof typeof form, value: string | boolean) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -180,10 +189,24 @@ export default function GuestPassBookingPage() {
               : formatCurrency(session.guest_fee_kobo / 100)}
           </span>
         </div>
+        {chargeEstimate.additionalCharges.length > 0 && (
+          <div className="space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
+            {chargeEstimate.additionalCharges.map((charge, idx) => (
+              <div key={idx} className="flex justify-between">
+                <span>{charge.label}</span>
+                <span>{formatCurrency(charge.amount_kobo / 100)}</span>
+              </div>
+            ))}
+            <div className="flex justify-between font-semibold text-slate-900">
+              <span>Total</span>
+              <span>{formatCurrency(chargeEstimate.totalNgn)}</span>
+            </div>
+          </div>
+        )}
         <p className="text-xs text-slate-500">
           {session.guest_fee_kobo === 0
             ? "This guest swim is free."
-            : "Any processing charge is shown separately at checkout."}
+            : "Any processing charge is shown separately above."}
         </p>
       </Card>
 
@@ -204,6 +227,7 @@ export default function GuestPassBookingPage() {
               value={paymentMethod}
               onChange={setPaymentMethod}
               disabled={submitting}
+              onlineProcessingFeeKobo={chargeEstimate.paystackFeeKobo}
             />
           )}
           <Alert>
@@ -230,6 +254,8 @@ export default function GuestPassBookingPage() {
                 <input
                   type={type}
                   required={required}
+                  min={key === "date_of_birth" ? "1900-01-01" : undefined}
+                  max={key === "date_of_birth" ? todayIso : undefined}
                   value={form[key] as string}
                   onChange={(event) => update(key, event.target.value)}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 font-normal"

@@ -11,6 +11,7 @@ import {
   Banknote,
   BarChart3,
   Briefcase,
+  Cake,
   Calendar,
   CalendarClock,
   CalendarDays,
@@ -115,6 +116,7 @@ const navSections: NavSection[] = [
       { href: "/admin/community/content", label: "Tips & Content", icon: FileText },
       { href: "/admin/community/content/analytics", label: "Content Analytics", icon: FileText },
       { href: "/admin/community/challenges", label: "Challenges", icon: Trophy },
+      { href: "/admin/communications/birthdays", label: "Birthdays", icon: Cake },
     ],
   },
   {

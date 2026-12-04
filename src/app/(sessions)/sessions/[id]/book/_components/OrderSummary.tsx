@@ -1,5 +1,7 @@
+import type { CheckoutPaymentMethod } from "@/components/checkout/PaymentMethodChoice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import type { AdditionalChargeLine } from "@/lib/paymentCharges";
 import type { RideShareArea } from "@/lib/sessions";
 import { CreditCard, Tag } from "lucide-react";
 import { useState } from "react";
@@ -39,6 +41,8 @@ type OrderSummaryProps = {
   // Partial Bubbles split (optional — when provided, pay button shows "Pay ₦X + Y 🫧")
   effectiveBubbles?: number;
   paystackAmount?: number;
+  additionalCharges?: AdditionalChargeLine[];
+  paymentMethod?: CheckoutPaymentMethod;
   isRideOnlyFlow: boolean;
   formatCurrency: (amount: number) => string;
   onDiscountInputChange: (value: string) => void;
@@ -68,6 +72,8 @@ export function OrderSummary({
   bubblesNeeded,
   effectiveBubbles,
   paystackAmount,
+  additionalCharges = [],
+  paymentMethod = "paystack",
   isRideOnlyFlow,
   formatCurrency,
   onDiscountInputChange,
@@ -207,6 +213,14 @@ export function OrderSummary({
           </div>
         )}
 
+        {/* Online payment processing charges (Paystack only) */}
+        {additionalCharges.map((charge, idx) => (
+          <div key={idx} className="flex justify-between py-1 text-sm text-slate-600">
+            <span>{charge.label}</span>
+            <span>{formatCurrency(charge.amount_kobo / 100)}</span>
+          </div>
+        ))}
+
         {/* Total */}
         <div className="pt-3 border-t border-slate-200 flex justify-between items-center">
           <span className="text-sm font-semibold text-slate-900">Total</span>
@@ -235,6 +249,7 @@ export function OrderSummary({
           {processing
             ? "Processing..."
             : (() => {
+                const payableCash = typeof paystackAmount === "number" ? paystackAmount : total;
                 // Partial Bubbles split: show "Pay ₦X + Y 🫧" when both apply
                 const hasPartialSplit =
                   typeof effectiveBubbles === "number" &&
@@ -261,7 +276,9 @@ export function OrderSummary({
                           ? `Pay with ${effectiveBubbles} Bubbles`
                           : payWithBubbles
                             ? `Pay ${bubblesNeeded} Bubbles`
-                            : `Pay ${formatCurrency(total)}`}
+                            : paymentMethod === "manual_transfer"
+                              ? `Continue to bank transfer (${formatCurrency(payableCash)})`
+                              : `Pay ${formatCurrency(payableCash)}`}
                   </span>
                 );
               })()}
@@ -271,7 +288,9 @@ export function OrderSummary({
           <p className="text-center text-xs text-slate-400">
             {payWithBubbles
               ? "Bubbles will be deducted from your SwimBuddz wallet."
-              : "Payments are securely processed by Paystack."}
+              : paymentMethod === "manual_transfer"
+                ? "Bank details and receipt upload are on the next screen."
+                : "Payments are securely processed by Paystack."}
           </p>
         )}
       </div>
