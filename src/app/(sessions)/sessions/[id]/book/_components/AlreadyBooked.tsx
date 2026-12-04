@@ -6,6 +6,7 @@ import { GuestShareCard } from "@/components/guest-passes/GuestShareCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { apiPost } from "@/lib/api";
+import { usePaymentChargeEstimate } from "@/lib/paymentCharges";
 import { getLocationDisplayName, type Session } from "@/lib/sessions";
 import Link from "next/link";
 import { useState } from "react";
@@ -31,7 +32,13 @@ type AlreadyBookedProps = {
   } | null;
 };
 
-const formatNgn = (naira: number) => `₦${naira.toLocaleString("en-NG")}`;
+const formatNgn = (naira: number) => {
+  const hasKobo = Math.round(naira * 100) % 100 !== 0;
+  return `₦${naira.toLocaleString("en-NG", {
+    minimumFractionDigits: hasKobo ? 2 : 0,
+    maximumFractionDigits: hasKobo ? 2 : 0,
+  })}`;
+};
 
 export function AlreadyBooked({
   session,
@@ -43,6 +50,15 @@ export function AlreadyBooked({
 }: AlreadyBookedProps) {
   const [paying, setPaying] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("paystack");
+  const chargeEstimate = usePaymentChargeEstimate({
+    purpose: "session_booking",
+    paymentMethod,
+    subtotalKobo: unpaidBooking?.fee_amount_kobo ?? 0,
+    enabled: Boolean(unpaidBooking && unpaidBooking.fee_amount_kobo > 0),
+  });
+  const payableNgn = unpaidBooking
+    ? chargeEstimate.totalNgn
+    : 0;
 
   const handlePayOutstanding = async () => {
     if (!unpaidBooking) return;
@@ -185,11 +201,28 @@ export function AlreadyBooked({
               value={paymentMethod}
               onChange={setPaymentMethod}
               disabled={paying}
+              onlineProcessingFeeKobo={chargeEstimate.paystackFeeKobo}
             />
+            {chargeEstimate.additionalCharges.length > 0 && (
+              <div className="space-y-1 rounded-lg bg-white/70 px-3 py-2 text-xs text-slate-700">
+                <div className="flex justify-between">
+                  <span>Session fee</span>
+                  <span>{formatNgn(unpaidBooking.fee_amount_kobo / 100)}</span>
+                </div>
+                {chargeEstimate.additionalCharges.map((charge, idx) => (
+                  <div key={idx} className="flex justify-between">
+                    <span>{charge.label}</span>
+                    <span>{formatNgn(charge.amount_kobo / 100)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
             <Button className="w-full" onClick={handlePayOutstanding} disabled={paying}>
               {paying
                 ? "Starting payment…"
-                : `Pay ${formatNgn(unpaidBooking.fee_amount_kobo / 100)}`}
+                : paymentMethod === "manual_transfer"
+                  ? `Continue to bank transfer (${formatNgn(payableNgn)})`
+                  : `Pay ${formatNgn(payableNgn)}`}
             </Button>
           </div>
         )}

@@ -104,9 +104,15 @@ export default function ExperienceTicketPage() {
   const [saved, setSaved] = useState<SavedOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("paystack");
+  const [seenOnlineFeeKobo, setSeenOnlineFeeKobo] = useState(0);
   const [error, setError] = useState("");
   const [completing, setCompleting] = useState<string | null>(null);
   const [safety, setSafety] = useState(blankParticipant);
+  useEffect(() => {
+    if (paymentMethod === "paystack" && (paymentQuote?.additional_charges_total_kobo ?? 0) > 0) {
+      setSeenOnlineFeeKobo(paymentQuote!.additional_charges_total_kobo);
+    }
+  }, [paymentMethod, paymentQuote]);
   const storageKey = `swimbuddz:experience:${offeringId}`;
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -409,6 +415,11 @@ export default function ExperienceTicketPage() {
             <PaymentMethodChoice
               value={paymentMethod}
               disabled={busy || !!saved?.checkout_started || !!paymentQuote?.selection_locked}
+              onlineProcessingFeeKobo={
+                paymentMethod === "paystack"
+                  ? (paymentQuote?.additional_charges_total_kobo ?? seenOnlineFeeKobo)
+                  : seenOnlineFeeKobo
+              }
               onChange={(method) => {
                 setPaymentMethod(method);
                 setAdjustments((value) => ({ ...value, bubbles_to_apply: 0 }));

@@ -11,6 +11,7 @@ import { LoadingPage } from "@/components/ui/LoadingSpinner";
 import { apiPost } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
 import { formatNaira } from "@/lib/format";
+import { usePaymentChargeEstimate } from "@/lib/paymentCharges";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -68,6 +69,14 @@ export default function CoachTopupPage() {
   const bubbleAmount = selectedPreset ?? (customAmount ? parseInt(customAmount, 10) : 0);
   const nairaAmount = bubbleAmount * NAIRA_PER_BUBBLE;
   const isValid = bubbleAmount >= MIN_BUBBLES && bubbleAmount <= MAX_BUBBLES;
+  const chargeEstimate = usePaymentChargeEstimate({
+    purpose: "wallet_topup",
+    paymentMethod,
+    subtotalKobo: nairaAmount * 100,
+    enabled: isValid,
+  });
+  const payableNgn = isValid ? chargeEstimate.totalNgn : nairaAmount;
+  const hasDecimalTotal = Math.round(payableNgn * 100) % 100 !== 0;
 
   const handlePresetClick = (amount: number) => {
     setSelectedPreset(amount);
@@ -198,11 +207,19 @@ export default function CoachTopupPage() {
               <span className="text-slate-600">Exchange rate</span>
               <span className="text-slate-500">1 🫧 = ₦{NAIRA_PER_BUBBLE}</span>
             </div>
+            {chargeEstimate.additionalCharges.map((charge, idx) => (
+              <div key={idx} className="flex justify-between text-sm">
+                <span className="text-slate-600">{charge.label}</span>
+                <span className="text-slate-700">
+                  {formatNaira(charge.amount_kobo / 100, { showDecimal: true })}
+                </span>
+              </div>
+            ))}
             <hr className="border-slate-200" />
             <div className="flex justify-between">
               <span className="font-medium text-slate-900">Total</span>
               <span className="text-lg font-bold text-slate-900">
-                {formatNaira(nairaAmount, { showDecimal: false })}
+                {formatNaira(payableNgn, { showDecimal: hasDecimalTotal })}
               </span>
             </div>
           </div>
@@ -214,12 +231,15 @@ export default function CoachTopupPage() {
         value={paymentMethod}
         onChange={setPaymentMethod}
         disabled={submitting}
+        onlineProcessingFeeKobo={chargeEstimate.paystackFeeKobo}
       />
       <Button className="w-full" disabled={!isValid || submitting} onClick={handleSubmit}>
         {submitting
           ? "Redirecting to payment..."
           : isValid
-            ? `Pay ${formatNaira(nairaAmount, { showDecimal: false })} for ${bubbleAmount.toLocaleString()} Bubbles`
+            ? paymentMethod === "manual_transfer"
+              ? `Continue to bank transfer (${formatNaira(payableNgn, { showDecimal: false })})`
+              : `Pay ${formatNaira(payableNgn, { showDecimal: hasDecimalTotal })} for ${bubbleAmount.toLocaleString()} Bubbles`
             : "Select an amount"}
       </Button>
     </div>
